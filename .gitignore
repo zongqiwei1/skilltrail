@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.sqlite*
+.DS_Store
+.env*
+*.log
+.runtime/
+node_modules/
+.coverage
+.venv/
+*.zip
+.taste-skill/
+
+.ruff_cache/

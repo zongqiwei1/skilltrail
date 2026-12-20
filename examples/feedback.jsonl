@@ -1,0 +1,30 @@
+{"text":"以后照片说明必须包含「拍摄地点」","used":["photo-log"],"target":"photo-log"}
+{"text":"配色不错，这次可以了。","target":null}
+{"text":"这次先不要打包图片。","used":["photo-log"],"target":null}
+{"text":"海报标题是不是有误？","target":null}
+{"text":"以后 PPT 的标题要写出结论。","target":"field-notes"}
+{"text":"2025-01-03 的参赛时间错了。","target":null}
+{"text":"手机上又出现了横向滚动。","target":"trail-web"}
+{"text":"这个价格有误，换成 38。","used":["gear-spec"],"target":null}
+{"text":"每次发版都要记录测试环境。","used":["library-release"],"target":"library-release"}
+{"text":"以后 $photo-log 不能包含「相机序列号」","used":["gear-spec"],"target":"photo-log"}
+{"text":"每次导出时应该用统一单位。","used":["photo-log","summit-stats"],"target":""}
+{"text":"英文摘要写得不够简洁，往后限制在三行。","used":["field-notes"],"target":"field-notes"}
+{"text":"目前先不要套用模板。","target":null}
+{"text":"请把这些整理成表。","target":null}
+{"text":"今后文档必须写清业务背景和衡量指标。","target":"gear-spec"}
+{"text":"以后在核心栏，百分比保留两位小数，其他数值取整。","target":"summit-stats"}
+{"text":"标题为什么要写成结论？","target":null}
+{"text":"Can you send a sample?","target":null}
+{"text":"Always include a changelog for releases.","used":["library-release"],"target":"library-release"}
+{"text":"Never put exact coordinates in photo captions.","used":["photo-log"],"target":"photo-log"}
+{"text":"Only this run needs a summary.","target":null}
+{"text":"临时改成黑白就行。","target":null}
+{"text":"以后生成页面需要适配移动端。","used":["field-notes"],"target":"trail-web"}
+{"text":"下回可以默认加上难度等级吗？","used":["gear-spec"],"target":"gear-spec"}
+{"text":"不知道适合哪一份模板。","target":null}
+{"text":"今后必须先核对单位。","target":""}
+{"text":"只在今天用这个主题。","target":null}
+{"text":"文档不要再漏掉效果指标。","target":"gear-spec"}
+{"text":"请改成绿色。","used":["trail-web"],"target":null}
+{"text":"每次画布宽度必须符合投放渠道规范。","used":["photo-log"],"target":"photo-log"}
