@@ -5,7 +5,8 @@ import re
 import sqlite3
 import time
 
-from .analysis import classify, scrub, PRESETS, model_review
+from .analysis import classify, scrub, PRESETS, model_review, attach_check
+from . import metrics, reconcile
 from .checks import check, replay
 from . import versions as v
 
@@ -75,7 +76,7 @@ class Store:
         self.demo = demo
         self.db = sqlite3.connect(self.root / "trail.sqlite", timeout=5)
         self.db.row_factory = sqlite3.Row
-        self.db.executescript(SCHEMA)
+        self.db.executescript(SCHEMA + metrics.SCHEMA)
         if demo and not self.setting("initialized"):
             with self.db:
                 for name, desc, detail, text in EXAMPLES:
@@ -142,7 +143,7 @@ class Store:
             )
         if not p:
             return None
-        return self.save_candidate(p)
+        return self.save_candidate(attach_check(p))
 
     def save_candidate(self, p):
         existing = self.rows(
@@ -170,6 +171,7 @@ class Store:
     def state(self):
         return dict(
             skills=self.catalog(),
+            metrics=metrics.summary(self),
             demo=self.demo,
             proposals=self.rows("SELECT * FROM proposal ORDER BY created DESC,id"),
             history=self.rows(
@@ -184,6 +186,8 @@ class Store:
     def build(self, d):
         op = d["op"]
         proposal = None
+        assessment = None
+        retired = []
         history = None
         source = base = None
         if op == "accept":
@@ -212,7 +216,48 @@ class Store:
         s = self.getskill(name)
         old = v.read(s["path"])
         if proposal:
-            new = v.patch(old, d["rule"])
+            if not isinstance(d.get("rule"), str):
+                raise ValueError("请先填写规则")
+            if kind == "condition":
+                from .checks import condition
+
+                d["pattern"] = condition(d["rule"])
+                if not d["pattern"]:
+                    raise ValueError(
+                        "当前文字没有可识别的条件，请改用人工复核或指定文字检查"
+                    )
+            new, assessment = reconcile.plan(
+                old, d["rule"], d.get("resolution"), d.get("choice")
+            )
+            if new is None:
+                if d.get("apply"):
+                    raise ValueError("请先核对冲突，不能直接写入")
+                return (
+                    dict(
+                        name=name,
+                        title=assessment["reason"],
+                        assessment=assessment,
+                        blocked=True,
+                    ),
+                    s,
+                    old,
+                    None,
+                    proposal,
+                    None,
+                    None,
+                    None,
+                )
+            if d.get("resolution") == "replace":
+                title = "替换规则 · " + proposal["title"]
+                previous = assessment["matches"][0]["text"]
+                retired = [
+                    p["id"]
+                    for p in self.rows(
+                        "SELECT id,rule FROM proposal WHERE status='active' AND target=?",
+                        name,
+                    )
+                    if p["rule"].strip() == previous.strip()
+                ]
         elif history:
             if old != history["after"]:
                 raise ValueError("目标后来有修改，请先撤回后续版本或手动核对")
@@ -241,6 +286,8 @@ class Store:
                     d.get("forbidden"),
                     source,
                     name,
+                    d.get("resolution"),
+                    retired,
                 ],
                 ensure_ascii=False,
             )
@@ -248,6 +295,8 @@ class Store:
         return (
             dict(
                 token=token,
+                assessment=assessment,
+                retired=retired,
                 diff=v.diff(old, new),
                 name=name,
                 title=title,
@@ -271,6 +320,10 @@ class Store:
         # Record the change in the same transaction as the approval.
         if h:
             self.db.execute("UPDATE history SET reverted=1 WHERE id=?", (h["id"],))
+            self.db.execute(
+                "UPDATE proposal SET status='active' WHERE status='superseded' AND id IN (SELECT proposal FROM superseded WHERE history=?)",
+                (h["id"],),
+            )
             if h["proposal"]:
                 self.db.execute(
                     "UPDATE proposal SET status='pending' WHERE id=?", (h["proposal"],)
@@ -290,12 +343,19 @@ class Store:
                     now(),
                 ),
             )
+            hid = self.db.execute("SELECT last_insert_rowid()").fetchone()[0]
+            for previous in preview["retired"]:
+                self.db.execute("INSERT INTO superseded VALUES(?,?)", (hid, previous))
+                self.db.execute(
+                    "UPDATE proposal SET status='superseded' WHERE id=?", (previous,)
+                )
         if base is not None:
             self.db.execute(
                 "UPDATE skill SET base=?,source=? WHERE name=?",
                 (base, source, s["name"]),
             )
         if p:
+            metrics.decision(self, p["id"], "accept", d)
             self.db.execute(
                 "UPDATE proposal SET status='active',target=?,rule=?,kind=?,pattern=?,forbidden=? WHERE id=?",
                 (
@@ -315,19 +375,69 @@ class Store:
             raise
         return {"saved": True}
 
-    def verify(self, i, data):
+    def pair(self, d):
+        # Rebuild at the beginning and end so neither an edited file nor a
+        # stale browser tab can attribute a run to the wrong pair.
+        payload = d["preview"]
+        if payload.get("op") != "accept" or payload.get("apply"):
+            raise ValueError("请选择待审核的规则")
+        view, s, old, new, p, *_ = self.build(dict(payload))
+        if not new or not view.get("token") or d["token"] != view["token"]:
+            raise ValueError("预览已变化，请重新核对")
+        guards = [
+            r
+            for r in self.rows(
+                "SELECT * FROM proposal WHERE status='active' AND target=?", s["name"]
+            )
+            if r["id"] not in view["retired"]
+        ]
+        test = dict(
+            rule=payload["rule"],
+            kind=payload["kind"],
+            pattern=payload.get("pattern", ""),
+            forbidden=payload.get("forbidden", False),
+        )
+        if test["kind"] == "condition":
+            from .checks import condition
+
+            test["pattern"] = condition(test["rule"])
+        return dict(versions=[old, new], guards=guards, test=test)
+
+    def verify(self, i, data, source="manual"):
         p = self.item(i)
         result = check(p["kind"], data, p["pattern"], p["forbidden"])
         if p["status"] == "active":
             self.db.execute(
                 "INSERT INTO evaluation(proposal,name,status,detail,created) VALUES(?,?,?,?,?)",
-                (i, p["target"], result["status"], result["detail"], now()),
+                (
+                    i,
+                    p["target"],
+                    result["status"],
+                    (
+                        "最终回复 · "
+                        if source == "final"
+                        else "项目文件 · "
+                        if source == "hook"
+                        else ""
+                    )
+                    + result["detail"],
+                    now(),
+                ),
             )
         return result
 
     def action(self, d):
         cmd = d["cmd"]
         i = d.get("id")
+        if cmd == "outcome":
+            return metrics.record(self, d)
+        if cmd == "remove_outcome":
+            if not self.db.execute(
+                "DELETE FROM outcomes WHERE ticket=? AND rowid=(SELECT MAX(rowid) FROM outcomes)",
+                (d["ticket"],),
+            ).rowcount:
+                raise ValueError("记录已变化，请先刷新")
+            return dict(saved=True)
         if cmd == "change":
             return self.change(d)
         if cmd == "ingest":
@@ -339,6 +449,8 @@ class Store:
             to, old = (
                 ("ignored", "pending") if cmd == "ignore" else ("pending", "ignored")
             )
+            if cmd == "ignore" and self.item(i)["status"] == "pending":
+                metrics.decision(self, i, "ignore", d)
             self.db.execute(
                 "UPDATE proposal SET status=? WHERE id=? AND status=?", (to, i, old)
             )

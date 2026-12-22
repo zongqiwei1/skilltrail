@@ -20,6 +20,7 @@ const kinds = {
   viewport: ["Monitor", "避免窄屏页面横向溢出", "blue"],
   sections: ["FileText", "补齐需求文档的关键章节", "orange"],
   custom: ["Braces", "自定义检查", "blue"],
+  condition: ["FileCheck", "可核对的工作要求", "green"],
   review: ["MessageSquareText", "新增工作偏好", "blue"],
 };
 const times = (t) =>
@@ -34,6 +35,7 @@ const pages = {
   skills: ["Layers", "技能库"],
   tests: ["ShieldCheck", "质量检查"],
   log: ["History", "版本历史"],
+  metrics: ["TrendingUp", "使用效果"],
 };
 const dlg = $("#dialog"),
   main = $("#main"),
@@ -94,7 +96,7 @@ const title = (p) =>
     ? "增减百分比的对比日期"
     : p.kind === "custom"
       ? "指定文字检查"
-      : p.kind === "review"
+      : p.kind === "review" || p.kind === "condition"
         ? p.title === "工作偏好" || p.title === "自定义经验"
           ? p.rule.slice(0, 31) + (p.rule.length > 31 ? "…" : "")
           : p.title
@@ -102,6 +104,7 @@ const title = (p) =>
 function heading(p) {
   if (p.kind === "custom")
     return (p.forbidden ? "禁用" : "必含") + "「" + p.pattern + "」";
+  if (p.kind === "condition") return p.rule.slice(0, 60);
   if (p.kind !== "review" || !["工作偏好", "自定义经验"].includes(p.title))
     return title(p);
   const rule = p.rule
@@ -447,7 +450,19 @@ async function loadInline(p, pane) {
   const args = ruleValues(p);
   try {
     const r = await api("change", args);
-    if (!content.isConnected || r.name !== p.target || !r.token) return;
+    if (!content.isConnected || r.name !== p.target) return;
+    if (r.blocked) {
+      content.parentElement.open = true;
+      content.innerHTML = related(r.assessment);
+      button.outerHTML = btn(
+        "preview",
+        r.assessment.duplicate ? "查看重复" : "核对冲突",
+        "GitCompare",
+        "primary",
+      );
+      return;
+    }
+    if (!r.token) return;
     content.innerHTML = diff(r.diff);
     button._review = { args, token: r.token };
     button.disabled = false;
@@ -494,7 +509,7 @@ ${scopeOf(p) ? '<p class="profile">' + esc(scopeOf(p)) + "</p>" : ""}
 <div class="rule ${flash ? "flash" : ""} ${pending ? "plus" : ""}"><span aria-hidden="true">${pending ? "+" : active ? "✓" : "·"}</span><div>${esc(p.rule)}</div></div>
 ${inline ? '<details class="inline-review"><summary>查看完整文件差异</summary><div class="inline-change" role="status">正在核对文件…</div></details>' : ""}</section>
 <div class="fact original"><h3>原始反馈</h3><div class="quote">${esc(p.quote)}<small>${times(p.created)}　·　出现 ${p.seen} 次</small></div></div>
-<div class="fact method"><h3>检查方式</h3><div>${method(p)}</div>${["review", "custom"].includes(p.kind) ? "" : btn("samples", "运行示例", "Play", "link")}</div>
+<div class="fact method"><h3>检查方式</h3><div>${method(p)}</div>${["review", "custom", "condition"].includes(p.kind) ? "" : btn("samples", "运行示例", "Play", "link")}${inline ? btn("preview", "查看差异与对照", "GitCompare", "link") : ""}</div>
 <small class="phonehint">${hint}</small></div></div>
 <div class="actions"><small>${icon("Lock", 14)}${hint}</small><div class="tools">${pending ? btn("ignore", "忽略", "", "quiet") + (inline ? btn("approve", "确认写入", "Check", "primary", "disabled") : btn(p.target ? "preview" : "edit", p.target ? "预览并采纳" : "选择目标 Skill", p.target ? "Check" : "Layers", "primary")) : active ? btn("history", "查看历史", "History", "quiet") + btn("testthis", "检查作品", "ShieldCheck", "primary") : btn("restore", "恢复到待审核", "Undo2", "outline")}</div></div>`;
 }
@@ -510,6 +525,9 @@ function inbox({ reset = false, flash = false, adjacent = 0 } = {}) {
     memo.top = 0;
   }
   const p = missing ? null : current();
+  trackReview(
+    p?.status === "pending" && (!mobile.matches || detail) ? p.id : null,
+  );
   const seg = $(".segments");
   $(".split").classList.toggle("no-items", !rows.length || missing);
   seg.querySelectorAll("button").forEach((b) => {
@@ -641,7 +659,9 @@ function versionLog() {
   }</div>`;
 }
 const formats = {
-  title: "Markdown 标题或 PPTX 标题占位符。仅筛查短主题，含义需人工确认。",
+  title: "Markdown 标题或 PPTX 标题占位符。仅筛查结论线索，含义需人工确认。",
+  condition:
+    "按规则检查日期、时间戳、行长、来源或百分数等可观察条件，请一份一份检查。",
   decimal: "首行摘要，1–5 行两列 CSV，例如「参赛人数,200」。",
   viewport: "静态 HTML。只检查 viewport 和部分固定宽度，不执行脚本。",
   sections: "UTF-8 文档，检查背景、方案和指标。",
@@ -698,9 +718,9 @@ function tests() {
     node.innerHTML = `<p class="statement">${esc(item.rule)}</p><small>${method(item)}</small>${
       item.kind === "review"
         ? ""
-        : `<div class="sources">${btn("text", "粘贴内容") + btn("file", "选择文件")}</div><div id="paste"><textarea id="artifact" aria-label="作品片段" placeholder="粘贴作品内容"></textarea>${item.kind !== "custom" ? btn("fill", "填入示例", "FileText", "link") : ""}</div>
+        : `<div class="sources">${btn("text", "粘贴内容") + btn("file", "选择文件")}</div><div id="paste"><textarea id="artifact" aria-label="作品片段" placeholder="粘贴作品内容"></textarea>${!["custom", "condition"].includes(item.kind) ? btn("fill", "填入示例", "FileText", "link") : ""}</div>
 <div id="upload" hidden><input type="file" id="file" aria-label="选择本地文件">${btn("remove", "移除文件", "", "link")}</div><small id="source"></small>`
-    }<p>${formats[item.kind]}</p>${item.kind === "review" ? "" : `<div id="last" role="status"></div>${btn("verify", "开始检查", "Play", "primary")}`}`;
+    }<p>${formats[item.kind]}</p>${button("outcome", "记录实际任务", item.id, "link", "Plus")}${item.kind === "review" ? "" : `<div id="last" role="status"></div>${btn("verify", "开始检查", "Play", "primary")}`}`;
     works.set(curTest, { node, signature, source: "text" });
   }
   if ($("#work").firstChild !== work().node)
@@ -767,6 +787,11 @@ function render(reset = false, adjacent = 0) {
   }
   if (page === "inbox") {
     inbox({ reset, adjacent });
+    return;
+  }
+  trackReview(null);
+  if (page === "metrics") {
+    body.innerHTML = measurePage();
     return;
   }
   if (page === "tests") return tests();
@@ -1063,7 +1088,7 @@ async function read(cmd, args, progress, fn) {
   }
 }
 const confirms = { accept: "确认写入", upgrade: "确认合并", undo: "确认撤回" };
-async function preview(d) {
+async function preview(d, trial = null, previousToken = "") {
   if (d.op === "accept") {
     if (!form) form = { id: d.id, original: JSON.stringify(d), data: d };
     form.data = d;
@@ -1082,14 +1107,19 @@ async function preview(d) {
     d,
     d.op === "upgrade" ? "正在读取上游文件并对比…" : "正在生成差异…",
     (r) => {
+      if (r.blocked) return resolvePlan(d, r);
+      if (previousToken !== r.token) trial = null;
       previewData = { args: d, token: r.token };
       modal(
         r.title,
         `<div class="target">${icon("FileText")}<code>${pathOf(r.name)}</code></div><p>${space()} · ${state.demo ? "仅修改独立的演示副本。" : "仅修改本机 SKILL.md。写入前的内容保存在本机版本库。"}${d.op === "undo" ? "将文件恢复至此次变更之前。" : ""}</p>
 ${d.op === "upgrade" ? `<div class="risk">来源 · ${esc(d.source || "内置模拟上游")}<br>上游可能包含不可信指令。只更新 SKILL.md，不更新脚本或资源。</div>` : ""}
-${diff(r.diff)}${d.op === "accept" ? "<p>检查方式 · " + method(d) + "</p>" : ""}`,
+${d.resolution === "replace" ? '<p class="risk">请核对替换范围与保留的条件。对应的旧版检查将停用。撤回后可恢复。</p>' : ""}
+${trial ? `<p class="risk">同题对照 · ${outcomes[trial]}。请结合两版输出再决定。</p>` : ""}
+${diff(r.diff)}${d.op === "accept" && !d.resolution && state.retrieval ? `<div id="neighbors">${btn("neighbors", "查找措辞不同的相近指令", "Search", "link")}</div>` : ""}${d.op === "accept" ? "<p>检查方式 · " + method(d) + "</p>" : ""}`,
         (d.op === "accept"
-          ? btn("backedit", "继续编辑", "Pencil", "link")
+          ? btn("backedit", "继续编辑", "Pencil", "link") +
+            btn("startPair", "对照两版", "GitCompare", "outline")
           : cancel()) + btn("apply", confirms[d.op], "Check", "primary"),
         "",
         true,
@@ -1105,7 +1135,7 @@ async function applyPreview() {
   try {
     await commit(
       "change",
-      { ...d, token, apply: true },
+      { ...d, token, apply: true, review_ms: elapsed(d.id) },
       () => {
         if (d.op === "accept") drafts.delete(d.id);
       },
@@ -1175,13 +1205,13 @@ function settings() {
   const multiInfo =
     (all && l.semantic === false
       ? "<p>语义检索暂不可用。明确点名和调用记录仍有效，其他建议可能需要手动选目标。</p>"
-      : "<p>无需点名或调用 Skill。MiniLM 按语义检索，Qwen 结合本窗口近期对话从最多 3 个候选中判断。线索不足时由你选择。</p>") +
+      : "<p>无需点名或调用 Skill。MiniLM 按当前任务和对话检索。明确要求优先走快速匹配，遇到歧义时可用本机 Qwen 复核。证据不足会请你选择。</p>") +
     "<p>只处理开启后的新消息。每个窗口最多暂存 3 轮任务与最终答复的短摘录，仅在本机内存保留 30 分钟，暂停即清除。跳过工具输出和系统目录，仅匹配可写的用户 Skill。</p><p>候选纠正、技能副本和变更历史仅存本机。脱敏可能遗漏敏感信息，处理私密项目时请先暂停。</p>";
   if (l)
     return modal(
       all ? "全窗口接入" : "当前会话接入",
       `<h3>${esc(liveText())}</h3><p>${esc(l.engine)} · 本次已复核 ${l.reviewed} 条</p>
-${all ? `<b>当前匹配范围 · ${l.names.length} 个用户 Skill</b>${multiInfo}` : `<p>仅跟随原先指定的 Codex 窗口，处理与 ${esc(l.name)} 有关的复盘纠正。</p>`}
+${installHelp()}${all ? `<b>当前匹配范围 · ${l.names.length} 个用户 Skill</b>${multiInfo}<div class="setup-help"><b>最终回复初筛 · ${l.finals ? "已开启" : "已关闭"}</b><p>只核对开启后的新任务。根据明确的调用或任务主题，在内存中检查最终回复的文本，不打开链接。只存检查摘要，无法代替真实效果记录。切换会清空临时上下文。</p>${btn("autoFinal", l.finals ? "关闭回复初筛" : "开启回复初筛", "ShieldCheck", "outline")}</div>` : `<p>仅跟随原先指定的 Codex 窗口，处理与 ${esc(l.name)} 有关的复盘纠正。</p>`}
 <p>暂停期间不会补读。修改用户级 Skill 会影响后续任务，每次写入都需确认。已有 Hooks 保持不变。</p>${all ? (l.single ? btn("single", "切回原单窗口", "", "link") : btn("off", "断开全窗口接入", "", "link")) : state.offline ? btn("scope", "扩展到所有窗口", "Layers", "link") : ""}`,
       cancel() +
         btn(
@@ -1193,7 +1223,7 @@ ${all ? `<b>当前匹配范围 · ${l.names.length} 个用户 Skill</b>${multiIn
     );
   modal(
     "接入 Codex",
-    `<p>可以授权指定项目的事件。断开后将停止接收新事件，已有记录保留。</p>${!state.project && state.offline ? btn("scope", "接入所有窗口", "Layers", "outline") : ""}<div id="connectPanel"></div>`,
+    `<p>可以授权指定项目的事件。断开后将停止接收新事件，已有记录保留。</p>${!state.project && state.offline ? btn("scope", "接入所有窗口", "Layers", "outline") : ""}${installHelp()}<div id="connectPanel"></div>`,
     cancel(),
   );
   return read("discover", {}, "正在查找用户 Skill…", (data) => {
@@ -1207,6 +1237,48 @@ ${all ? `<b>当前匹配范围 · ${l.names.length} 个用户 Skill</b>${multiIn
 async function run(action, id) {
   const p = current();
   switch (action) {
+    case "replaceRule":
+      return preview({ ...form.data, resolution: "replace" });
+    case "separate":
+      return preview({ ...form.data, resolution: "separate" });
+    case "startPair":
+      return startPair();
+    case "runPair":
+      return runPair();
+    case "backPair":
+      return preview(previewData.args, previewData.trial, previewData.token);
+    case "neighbors":
+      return read(
+        "neighbors",
+        { preview: previewData.args, token: previewData.token },
+        "正在本机比较原文…",
+        (r) => {
+          previewData.neighbors = r.matches;
+          $("#neighbors").innerHTML = r.matches.length
+            ? `<div class="risk">相似不代表冲突。需要替换时，先核对原句。${r.matches.map((m, i) => `<p>第 ${m.line} 行 · ${esc(m.scope)}<br>${esc(m.text)} ${m.anchor ? button("selectNeighbor", "预览替换这行", i) : ""}</p>`).join("")}</div>`
+            : "<p>没有找到明显相近的指令，请自行核对语义。</p>";
+          showEl($("#neighbors"));
+        },
+      );
+    case "selectNeighbor": {
+      const { line, anchor } = previewData.neighbors[+id];
+      return preview({
+        ...previewData.args,
+        resolution: "replace",
+        choice: { line, anchor },
+      });
+    }
+    case "outcome":
+      return showOutcome(Number(id));
+    case "saveOutcome":
+      return saveOutcome();
+    case "removeOutcome":
+      return commit(
+        "remove_outcome",
+        { ticket: state.metrics.last.ticket },
+        () => {},
+        () => toast("已撤销最近一次任务登记"),
+      );
     case "home":
       savePlace();
       group = "pending";
@@ -1301,6 +1373,13 @@ async function run(action, id) {
         "<p>开启后，SkillTrail 会在服务运行时自动检查这台电脑上 Codex 各窗口的新消息，持续发现用户 Skill。不会补读历史或修改 Hooks。</p><p>本机模型会参考同一窗口最近 3 轮任务与最终答复的短摘录。上下文只在内存暂存，暂停即清除。候选纠正和 Skill 副本留在本机，可能包含敏感内容。每次写入都需确认。</p>",
         cancel() + btn("all", "开启全窗口", "Radar", "primary"),
       );
+    case "autoFinal":
+      return commit(
+        "finals",
+        { enabled: !state.live.finals },
+        () => {},
+        () => toast("已更新回复初筛设置"),
+      );
     case "all":
     case "single":
     case "off":
@@ -1369,7 +1448,7 @@ async function run(action, id) {
       const restoring = action === "restore";
       return commit(
         action,
-        { id: p.id },
+        { id: p.id, review_ms: elapsed(p.id) },
         () => {
           leaveDetail();
         },
@@ -1503,6 +1582,8 @@ async function run(action, id) {
     case "readup":
       return preview({ op: "upgrade", target: id, source: $("#url").value });
     case "model":
+      if (state.live && !state.qwen)
+        return modal("需要本机 Qwen", installHelp(), done());
       return modal(
         "本地模型复核",
         state.live

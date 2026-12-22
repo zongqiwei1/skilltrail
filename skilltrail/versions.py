@@ -46,7 +46,7 @@ def replace(path, expected, content):
         Path(name).unlink(missing_ok=True)
 
 
-def patch(text, rule):
+def validate(rule):
     rule = rule.strip()
     if (
         not rule
@@ -57,8 +57,13 @@ def patch(text, rule):
         or "\x00" in rule
     ):
         raise ValueError("请使用一行 1–600 字的普通文字")
-    if rule in text:
-        raise ValueError("该规则已存在，无需重复写入")
+    if rule.startswith(("#", "---", "```", "~~~", ">", "|")):
+        raise ValueError("请使用普通指令，勿插入标题、表格或代码块")
+
+
+def patch(text, rule):
+    rule = rule.strip()
+    validate(rule)
     if MARK not in text:
         text += MARK + "\n## Local review rules\n"
     return text.rstrip() + "\n\n- " + rule + "\n"

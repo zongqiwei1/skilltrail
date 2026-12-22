@@ -4,6 +4,8 @@ import json
 import re
 import urllib.request
 
+from . import preferences
+
 PRESETS = {
     "decimal": (
         "指标展示精度",
@@ -30,6 +32,7 @@ PRESETS = {
         "doc",
     ),
     "custom": ("自定义检查", "", "检查必含或禁用文字", "any"),
+    "condition": ("规则检查", "", "检查可验证的条件", "any"),
     "review": ("人工复核", "", "保留原文供人工判断", "any"),
 }
 CUES = {
@@ -68,8 +71,13 @@ def classify(text, catalog, used=(), explicit=()):
     if (
         len(text) > 1500
         or ONCE.search(text)
-        or QUESTION.search(text)
-        or not CORRECTION.search(text)
+        or preferences.transient(text)
+        or (QUESTION.search(text) and not preferences.polite(text))
+        or not (
+            CORRECTION.search(text)
+            or preferences.RECUR.search(text)
+            or preferences.EN.search(text)
+        )
     ):
         return None
     if re.search(r"\d{1,2}月\d{1,2}日|\d{4}-\d\d-\d\d", text) and not re.search(
@@ -231,3 +239,23 @@ def model_review(proposal, names, model):
         raise ValueError(
             "本地 Ollama 没有返回有效建议。请确认服务与所选模型已就绪。"
         ) from exc
+
+
+def attach_check(p):
+    """Auto-select only verifiable conditions, with no rewrite of the requirement."""
+    if p["kind"] != "review":
+        return p
+    from .checks import condition
+
+    rule = p["rule"]
+    if condition(rule):
+        p.update(kind="condition", pattern=condition(rule))
+    elif re.search(CUES["title"], rule, re.I) and not re.search(
+        "不要|无需|禁止|不能", rule
+    ):
+        p.update(kind="title")
+    elif re.search(CUES["viewport"], rule, re.I) and re.search(
+        "溢出|横向滚动|viewport", rule, re.I
+    ):
+        p.update(kind="viewport")
+    return p

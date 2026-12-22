@@ -17,6 +17,7 @@ EXTENSIONS = {
     "viewport": (".html", ".htm"),
     "sections": (".md", ".txt"),
     "decimal": (".summary.csv",),
+    "condition": (".md", ".txt", ".csv"),
     "custom": (".md", ".txt", ".html", ".csv"),
 }
 APP = Path(__file__).resolve().parents[1] / "run.py"
@@ -159,11 +160,17 @@ def event(store, e):
             for rule in rules:
                 if path.name.lower().endswith(EXTENSIONS.get(rule["kind"], ())):
                     try:
-                        check = store.verify(rule["id"], path.read_bytes())
+                        check = store.verify(
+                            rule["id"], path.read_bytes(), source="hook"
+                        )
                         total += 1
                         issues += int(check["status"] != "pass")
                     except (OSError, ValueError):
                         pass
+        if rules and not total:
+            output = {
+                "systemMessage": "SkillTrail · 未找到可检查的授权文件链接或可执行检查，请手动核对。"
+            }
         if issues:
             output = {
                 "systemMessage": f"SkillTrail · 本轮 {total} 项检查中有 {issues} 项需查看，请打开本地检查记录。"

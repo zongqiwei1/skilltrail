@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import re
 import time
 
-from . import analysis, live, routing
+from . import analysis, live, routing, preferences
 
 TTL = 30 * 60
 MAX_THREADS = 64
@@ -87,6 +87,7 @@ class Thread:
         if (
             TASK.search(item)
             and not live.DURABLE.search(item)
+            and not preferences.habitual(item)
             and not re.search("漏了|又忘|不对|错了|漏掉", item)
         ):
             clean = ""

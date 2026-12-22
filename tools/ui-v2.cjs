@@ -124,6 +124,8 @@ const server = spawn(
     local = structuredClone(load);
     local.demo = false;
     local.offline = true;
+    local.qwen = true;
+    local.retrieval = true;
     local.live = {
       scope: "all",
       active: true,

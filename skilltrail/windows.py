@@ -4,13 +4,14 @@ from contextlib import closing
 from datetime import datetime
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
 import threading
 import time
 
-from . import live, memory, ranker, routing, semantic, versions
+from . import live, memory, ranker, routing, semantic, versions, reconcile
 from .store import Store
 
 
@@ -116,7 +117,7 @@ class Tail:
             except (OSError, RuntimeError):
                 continue
 
-    def scan(self, catalog):
+    def scan(self, catalog, finals=False):
         for path, st in self.files():
             ino, pos = self.offsets.get(path, (st.st_ino, 0))
             if ino != st.st_ino or st.st_size < pos:
@@ -145,7 +146,23 @@ class Tail:
                                 )
                                 del self.recent[oldest]
                             self.recent[path] = memory.Thread()
-                        candidate = self.recent[path].observe(item, catalog)
+                        thread = self.recent[path]
+                        thread.expire(time.monotonic())
+                        if (
+                            finals
+                            and isinstance(item, memory.Reply)
+                            and thread.waiting
+                            and thread.turns
+                        ):
+                            task = thread.turns[-1][1]
+                            name, basis = routing.route(task, catalog, thread.names)
+                            if (
+                                name
+                                and not memory.PRIVATE.search(item.text)
+                                and not memory.analysis.SECRET.search(item.text)
+                            ):
+                                yield item, name
+                        candidate = thread.observe(item, catalog)
                         if candidate:
                             yield candidate
                     self.offsets[path] = (ino, stream.tell())
@@ -184,7 +201,9 @@ class Desktop:
         self.all = self.file.exists()
         self.single = live.Trial(home, origin, start=not self.all and start)
         self.single_started = bool(self.single.config and not self.all and start)
-        self.active = self.all and json.loads(versions.read(self.file))["active"]
+        config = json.loads(versions.read(self.file)) if self.all else {}
+        self.active = self.all and config["active"]
+        self.finals = config.get("finals") is True
         self.catalog = {}
         self.index = semantic.Index(home)
         self.semantic_ok = semantic.available(home)
@@ -200,6 +219,9 @@ class Desktop:
         return self.all or self.single.config
 
     def ready(self):
+        return self.has_model() or semantic.available(self.home)
+
+    def has_model(self):
         return (self.home / "engine/bin/python").is_file() and (
             self.home / "models" / live.WEIGHTS
         ).is_file()
@@ -210,9 +232,10 @@ class Desktop:
                 return self.single.state()
             return dict(
                 scope="all",
+                finals=self.finals,
                 active=self.active,
                 status=self.status,
-                engine=live.LABEL,
+                engine=live.LABEL if self.has_model() else "MiniLM · 本机检索",
                 semantic=self.semantic_ok,
                 reviewed=self.count,
                 latest=self.latest,
@@ -221,13 +244,29 @@ class Desktop:
                 single=bool(self.single.config),
             )
 
+    def auto_checks(self, enabled):
+        with self.lock:
+            if not self.all or type(enabled) is not bool:
+                raise ValueError("需要先接入全窗口")
+            fresh = Tail(self.codex / "sessions") if self.active else None
+            versions.replace(
+                self.file,
+                versions.read(self.file),
+                json.dumps(dict(active=self.active, finals=enabled)),
+            )
+            self.finals = enabled
+            # Don't apply a broader scope to messages from before opt-in.
+            self.tail = fresh
+            self.event.set()
+            return self.state()
+
     def control(self, active, scope=None):
         if type(active) is not bool or scope not in (None, "all", "single", "off"):
             raise ValueError("监听选项无效")
         with self.lock:
             if scope == "off" and self.all and not active:
                 self.file.unlink()
-                self.active = self.all = False
+                self.active = self.all = self.finals = False
                 self.tail = None
                 self.catalog = {}
                 self.latest = self.count = 0
@@ -243,12 +282,12 @@ class Desktop:
                         threading.Thread(target=self.single.run, daemon=True).start()
                         self.single_started = True
                     self.file.unlink()
-                    self.all = self.active = False
+                    self.all = self.active = self.finals = False
                     self.tail = None
                 return self.single.control(active)
             if active:
                 if not self.ready():
-                    raise ValueError("请先安装本机离线引擎和模型")
+                    raise ValueError("请先安装 MiniLM 检索或本机 Qwen 模型")
                 with closing(Store(self.home / "local").db) as db:
                     if db.execute(
                         "SELECT 1 FROM settings WHERE k='project' AND v!=''"
@@ -264,7 +303,7 @@ class Desktop:
             versions.replace(
                 self.file,
                 versions.read(self.file) if self.file.exists() else None,
-                json.dumps(dict(active=active)),
+                json.dumps(dict(active=active, finals=self.finals)),
             )
             self.all = True
             self.active = active
@@ -299,16 +338,47 @@ class Desktop:
             tail = self.tail
             if self.status in {"正在连接", "会话暂不可用"}:
                 self.status = "已连接"
-        for text, evidence in tail.scan(self.catalog):
+        for text, evidence in tail.scan(self.catalog, self.finals):
             with self.lock:
                 if self.tail is not tail or not self.active:
                     return
                 self.sync()
                 catalog = self.catalog
+                if isinstance(text, memory.Reply):
+                    if not self.finals or evidence not in catalog:
+                        continue
+                    # Do not read linked files, follow URLs or store excerpts.
+                    if re.search(r"\]\([^)]*\)|https?://", text.text):
+                        continue
+                    store = Store(self.home / "local")
+                    with closing(store.db), store.db:
+                        rules = store.rows(
+                            "SELECT * FROM proposal WHERE status='active' AND kind IN ('custom','condition','title','sections') AND target=?",
+                            evidence,
+                        )
+                        results = [
+                            store.verify(row["id"], text.text, source="final")
+                            for row in rules
+                        ]
+                    if results:
+                        self.status = (
+                            "最终回复 · 需核对"
+                            if any(r["status"] != "pass" for r in results)
+                            else "最终回复 · 已初筛"
+                        )
+                    continue
                 index = self.index
                 self.status = "正在本机判断"
             try:
-                result = ranker.decide(self.home, text, evidence, catalog, index)
+                result = ranker.decide(
+                    self.home,
+                    text,
+                    evidence,
+                    catalog,
+                    index,
+                    adaptive=self.semantic_ok,
+                    offline=self.has_model(),
+                )
                 with self.lock:
                     if self.tail is not tail or not self.active:
                         return
@@ -326,8 +396,12 @@ class Desktop:
                         obj.update(target="", basis="候选技能已变化，请重新核对目标")
                     store = Store(self.home / "local")
                     with closing(store.db), store.db:
-                        if obj["target"] and obj["rule"] in versions.read(
-                            self.catalog[obj["target"]].path
+                        if obj["target"] and any(
+                            reconcile.canonical(obj["rule"])
+                            == reconcile.canonical(line)
+                            for _, _, _, line in reconcile.instructions(
+                                versions.read(self.catalog[obj["target"]].path)
+                            )
                         ):
                             self.status = "已有同样规则"
                             continue

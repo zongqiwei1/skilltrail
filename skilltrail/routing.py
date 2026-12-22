@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import re
 
-from . import analysis, live, versions
+from . import analysis, live, versions, preferences
 
 
 @dataclass(frozen=True)
@@ -159,7 +159,8 @@ def candidate(raw):
     if (
         live.TEMP.search(raw)
         or analysis.ONCE.search(raw)
-        or live.QUESTION.search(raw)
+        or preferences.transient(raw)
+        or (live.QUESTION.search(raw) and not preferences.polite(raw))
         or live.META.search(raw)
     ):
         return ""
@@ -171,6 +172,8 @@ def candidate(raw):
         return ""
     if not (
         live.DURABLE.search(raw)
+        or preferences.RECUR.search(raw)
+        or preferences.EN.search(raw)
         or analysis.CORRECTION.search(raw)
         or re.search("漏了|又忘|搞反|请统一|不允许|不应该", raw)
     ):

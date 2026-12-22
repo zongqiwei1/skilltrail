@@ -12,15 +12,59 @@ import secrets
 import sqlite3
 import sys
 import threading
+import time
 import webbrowser
 
-from skilltrail import bridge, live, windows
+from skilltrail import bridge, live, windows, compare, semantic, reconcile
 from skilltrail.store import Store
 
 WEB = Path(__file__).resolve().parent / "web"
 TOKEN = secrets.token_urlsafe(32)
 LOCK = threading.RLock()
-ALLOWED = {"index.html", "app.js", "style.css", "icons.svg", "mark.svg"}
+ALLOWED = {"index.html", "app.js", "insights.js", "style.css", "icons.svg", "mark.svg"}
+
+
+def prepare_pair(store, trial, d):
+    args = d["preview"]
+    if not store.demo and trial.all:
+        with trial.lock:
+            trial.sync()
+            entry = trial.catalog.get(args["target"])
+            if not entry or str(entry.path) != store.getskill(args["target"])["path"]:
+                raise ValueError("目标已不在可管理范围")
+    return store.pair(d)
+
+
+def run_pair(server, demo, d):
+    home = server.home
+    store = Store(home / ("demo" if demo else "local"), demo)
+    with closing(store.db), store.db:
+        with LOCK:
+            pair = prepare_pair(store, server.trial, d)
+        if d.get("cmd") == "neighbors":
+            (home / "private").mkdir(exist_ok=True, mode=0o700)
+            return dict(
+                matches=reconcile.neighbors(
+                    home, pair["versions"][0], pair["test"]["rule"]
+                )
+            )
+        result = compare.evaluate(
+            home, pair, d["task"], d.get("guard", ""), d.get("exclude", "")
+        )
+        with LOCK:
+            if prepare_pair(store, server.trial, d) != pair:
+                raise ValueError("文件或规则已变化，结果已丢弃，请重新预览")
+            store.db.execute(
+                "INSERT INTO trials(proposal,version,verdict,regressions,created) VALUES(?,?,?,?,?)",
+                (
+                    d["preview"]["id"],
+                    d["token"],
+                    result["verdict"],
+                    result["regressions"],
+                    int(time.time()),
+                ),
+            )
+        return result
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -34,6 +78,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-SkillTrail-Revision", "paired-1")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
@@ -73,6 +118,10 @@ class Handler(BaseHTTPRequestHandler):
             if d["workspace"] not in ("demo", "local"):
                 raise ValueError("工作区无效")
             home = self.server.home
+            if d["cmd"] in ("pair", "neighbors"):
+                return self.respond(run_pair(self.server, demo, d))
+            if d["cmd"] == "finals" and not demo:
+                return self.respond(self.server.trial.auto_checks(d["enabled"]))
             if d["cmd"] == "thread" and not demo:
                 return self.respond(
                     self.server.trial.control(d["active"], d.get("scope"))
@@ -99,6 +148,8 @@ class Handler(BaseHTTPRequestHandler):
                 with closing(store.db), store.db:
                     if d["cmd"] == "state":
                         result = store.state()
+                        result["qwen"] = self.server.trial.has_model()
+                        result["retrieval"] = semantic.available(home)
                         if not demo:
                             result["live"] = self.server.trial.state()
                             result["offline"] = self.server.trial.ready()

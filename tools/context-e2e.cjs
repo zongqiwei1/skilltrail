@@ -107,6 +107,11 @@ function append(key, text, role = "user") {
       page.locator('#detail [data-act="approve"]:enabled').waitFor();
     await page.goto(url);
     await page.locator("#scope").filter({ hasText: "4 个 Skill" }).waitFor();
+    const output = process.argv[2];
+    if (output) {
+      await page.getByText("暂无待审核的建议", { exact: true }).waitFor();
+      await page.screenshot({ path: path.join(output, "empty.png") });
+    }
     await click("接入设置");
     await page
       .getByText(/MiniLM/)
@@ -147,7 +152,6 @@ function append(key, text, role = "user") {
       /标注统计口径/,
     );
     await page.locator(".inline-review summary").click();
-    const output = process.argv[2];
     if (output) {
       await page.screenshot({ path: path.join(output, "review.png") });
     }

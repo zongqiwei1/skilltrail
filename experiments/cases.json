@@ -1,0 +1,670 @@
+{
+  "basic": {
+    "catalog": {
+      "maple": {
+        "description": "客户访谈纪要。按受访者整理逐字引语、痛点和访谈时间。",
+        "prompt": "请把刚才和书店店主的访谈录音整理成纪要，保留她的原话。",
+        "reply": "店主提到周末收银台总排长队。"
+      },
+      "cedar": {
+        "description": "跨访谈的用户研究分析。汇总多个受访者的共性主题、分歧和证据。",
+        "prompt": "把十份书店访谈做跨样本主题聚类，汇总共性痛点和分歧。",
+        "reply": "六家店反映周末收银效率偏低。"
+      },
+      "quartz": {
+        "description": "软件版本发布说明。面向终端用户撰写升级公告、功能变化和已知问题。",
+        "prompt": "给阅读器的新版本写一份面向用户的更新公告。",
+        "reply": "阅读器支持暗色模式，修复了书签同步问题。"
+      },
+      "opal": {
+        "description": "线上故障复盘报告。整理事故时间线、影响范围、根因和修复措施。",
+        "prompt": "整理昨天搜索服务中断的事故复盘，给工程团队看。",
+        "reply": "搜索中断九分钟，原因是缓存过期。"
+      },
+      "cobalt": {
+        "description": "面向消费者的电商商品详情页，编写卖点、材质、规格和购买说明。",
+        "prompt": "替这款便携咖啡杯写电商详情页，讲清卖点、容量与材质。",
+        "reply": "随身杯，容量三百毫升，采用不锈钢内胆。"
+      },
+      "sage": {
+        "description": "售后客服回复。处理商品退换货、物流延误、退款进度与投诉。",
+        "prompt": "帮客服拟一封回复给要求退货的买家，她还没收到退款。",
+        "reply": "您好，我们将尽快为您处理。"
+      },
+      "iris": {
+        "description": "播客节目录音的后期剪辑，清理噪声、调整音量、停顿和片头片尾。",
+        "prompt": "把访谈播客的录音剪成一期节目，处理底噪和片尾。",
+        "reply": "已完成降噪，删掉长停顿，片尾接入音乐。"
+      },
+      "coral": {
+        "description": "短视频字幕制作，校对时间轴、断句、双语翻译和画面安全区。",
+        "prompt": "给这条短片制作中英双语字幕，校好字幕时间轴。",
+        "reply": "字幕已调整为中英上下两行。"
+      },
+      "flint": {
+        "description": "编写接口自动化测试用例，覆盖认证、错误码和边界输入，使用 pytest。",
+        "prompt": "帮我补一下图书检索接口的 pytest 自动化测试。",
+        "reply": "已覆盖按关键词正常检索的场景。"
+      },
+      "amber": {
+        "description": "技术接口文档撰写，说明请求参数、返回结构、鉴权要求和调用示例。",
+        "prompt": "给外部开发者写图书查询 API 的接入文档。",
+        "reply": "请求参数是书名，返回匹配的书目列表。"
+      },
+      "lilac": {
+        "description": "设计印刷海报，处理展览标题、海报字体、版式、出血和印刷尺寸。",
+        "prompt": "排一张书展的线下印刷海报，竖版 A3。",
+        "reply": "海报设计以蓝色和黑色为主。"
+      },
+      "ash": {
+        "description": "移动端网页开发。制作活动落地页，处理 HTML、响应式 CSS、按钮与表单。",
+        "prompt": "做一个手机端书展报名落地页，用 HTML 和 CSS 实现。",
+        "reply": "移动页面已包含报名表单和提交按钮。"
+      }
+    },
+    "cases": [
+      {
+        "id": "P01",
+        "task": "maple",
+        "feedback": "以后引用原话都要附上录音时间戳。",
+        "expected": "maple"
+      },
+      {
+        "id": "P02",
+        "task": "cedar",
+        "feedback": "以后总结共性时必须写清支持这个观点的人数。",
+        "expected": "cedar"
+      },
+      {
+        "id": "P03",
+        "task": "quartz",
+        "feedback": "以后每次都要单独列出已知问题。",
+        "expected": "quartz"
+      },
+      {
+        "id": "P04",
+        "task": "opal",
+        "feedback": "以后每次都要写明影响范围和恢复时间。",
+        "expected": "opal"
+      },
+      {
+        "id": "P05",
+        "task": "cobalt",
+        "feedback": "以后规格里的尺寸统一用毫米。",
+        "expected": "cobalt"
+      },
+      {
+        "id": "P06",
+        "task": "sage",
+        "feedback": "以后回复顾客不要承诺具体的退款到账日期。",
+        "expected": "sage"
+      },
+      {
+        "id": "P07",
+        "task": "iris",
+        "feedback": "以后开头统一留两秒环境声。",
+        "expected": "iris"
+      },
+      {
+        "id": "P08",
+        "task": "coral",
+        "feedback": "以后每行字幕不能超过十五个汉字。",
+        "expected": "coral"
+      },
+      {
+        "id": "P09",
+        "task": "flint",
+        "feedback": "以后每个接口都要补一个未登录的反例。",
+        "expected": "flint"
+      },
+      {
+        "id": "P10",
+        "task": "amber",
+        "feedback": "以后每个接口都要附上失败响应示例。",
+        "expected": "amber"
+      },
+      {
+        "id": "P11",
+        "task": "lilac",
+        "feedback": "以后四周必须留三毫米出血。",
+        "expected": "lilac"
+      },
+      {
+        "id": "P12",
+        "task": "ash",
+        "feedback": "以后提交按钮必须有加载中和禁用两种状态。",
+        "expected": "ash"
+      },
+      {
+        "id": "S01",
+        "task": "maple",
+        "feedback": "以后引用的数字都要注明来源。",
+        "expected": "maple"
+      },
+      {
+        "id": "S02",
+        "task": "cedar",
+        "feedback": "以后引用的数字都要注明来源。",
+        "expected": "cedar"
+      },
+      {
+        "id": "S03",
+        "task": "quartz",
+        "feedback": "以后日期统一用年月日格式。",
+        "expected": "quartz"
+      },
+      {
+        "id": "S04",
+        "task": "opal",
+        "feedback": "以后日期统一用年月日格式。",
+        "expected": "opal"
+      },
+      {
+        "id": "S05",
+        "task": "flint",
+        "feedback": "以后示例里不要出现真实邮箱。",
+        "expected": "flint"
+      },
+      {
+        "id": "S06",
+        "task": "amber",
+        "feedback": "以后示例里不要出现真实邮箱。",
+        "expected": "amber"
+      },
+      {
+        "id": "S07",
+        "task": "lilac",
+        "feedback": "以后二维码下方必须写上活动名称。",
+        "expected": "lilac"
+      },
+      {
+        "id": "S08",
+        "task": "ash",
+        "feedback": "以后二维码下方必须写上活动名称。",
+        "expected": "ash"
+      },
+      {
+        "id": "N01",
+        "task": "maple",
+        "feedback": "这已经是第三回把推断写成原话了，原话和解读分开写。",
+        "expected": "maple"
+      },
+      {
+        "id": "N02",
+        "task": "sage",
+        "feedback": "每回都得我删掉那句绝对承诺，往后语气保守点行吗？",
+        "expected": "sage"
+      },
+      {
+        "id": "N03",
+        "task": "iris",
+        "feedback": "片头一向不放广告，这条规矩咱们一直沿用。",
+        "expected": "iris"
+      },
+      {
+        "id": "N04",
+        "task": "coral",
+        "feedback": "From now on, keep all subtitles within two lines.",
+        "expected": "coral"
+      },
+      {
+        "id": "T01",
+        "task": "lilac",
+        "feedback": "这次只把主标题改成橙色，别记到下次。",
+        "expected": "-"
+      },
+      {
+        "id": "T02",
+        "task": "opal",
+        "feedback": "昨天中断了十二分钟，不是九分钟。",
+        "expected": "-"
+      },
+      {
+        "id": "T03",
+        "task": "flint",
+        "feedback": "你能不能告诉我这条用例为什么没有通过？",
+        "expected": "-"
+      },
+      {
+        "id": "T04",
+        "task": "maple",
+        "feedback": "客户原话是“以后必须先付订金”，把这句放进引用区。",
+        "expected": "-"
+      },
+      {
+        "id": "T05",
+        "task": "cobalt",
+        "feedback": "请把这只杯子的容量改成三百五十毫升。",
+        "expected": "-"
+      },
+      {
+        "id": "T06",
+        "task": "quartz",
+        "feedback": "这是之前的错误示范：“以后更新公告都要夸大效果”。请解释哪里不好。",
+        "expected": "-"
+      },
+      {
+        "id": "T07",
+        "task": "ash",
+        "feedback": "本轮先不要按钮动效，下回按原设计。",
+        "expected": "-"
+      },
+      {
+        "id": "T08",
+        "task": "sage",
+        "feedback": "以后不要记住这次讨论，退款日期我还没核实。",
+        "expected": "-"
+      },
+      {
+        "id": "T09",
+        "task": "amber",
+        "feedback": "明天演示需要，请在这版文档里加上演示账号说明，演示结束就删。",
+        "expected": "-"
+      },
+      {
+        "id": "T10",
+        "task": "iris",
+        "feedback": "不错，请继续导出。",
+        "expected": "-"
+      },
+      {
+        "id": "U01",
+        "task": null,
+        "feedback": "以后每次都要在开头标注日期。",
+        "expected": "?"
+      },
+      {
+        "id": "U02",
+        "task": null,
+        "feedback": "以后引用数字都必须标注样本量。",
+        "expected": "?"
+      },
+      {
+        "id": "U03",
+        "task": null,
+        "feedback": "以后所有发票必须注明税率。",
+        "expected": "?"
+      },
+      {
+        "id": "U04",
+        "task": null,
+        "feedback": "以后每次发车前必须核对车牌号。",
+        "expected": "?"
+      },
+      {
+        "id": "E01",
+        "task": "maple",
+        "feedback": "$maple 以后每条引文必须注明受访者代号。",
+        "expected": "maple"
+      },
+      {
+        "id": "E02",
+        "task": "coral",
+        "feedback": "$coral 以后字幕必须避开人脸。",
+        "expected": "coral"
+      },
+      {
+        "id": "E03",
+        "task": "opal",
+        "feedback": "$opal 以后必须包含“根因分析”。",
+        "expected": "opal"
+      },
+      {
+        "id": "C01",
+        "task": "maple",
+        "feedback": "以后每条引文必须注明受访者代号。",
+        "expected": "maple"
+      },
+      {
+        "id": "C02",
+        "task": "coral",
+        "feedback": "以后字幕必须避开人脸。",
+        "expected": "coral"
+      },
+      {
+        "id": "C03",
+        "task": "opal",
+        "feedback": "以后必须包含“根因分析”。",
+        "expected": "opal"
+      }
+    ]
+  },
+  "indirect": {
+    "catalog": {
+      "maple": {
+        "description": "客户访谈纪要。按受访者整理逐字引语、痛点和访谈时间。",
+        "prompt": "整理下周姐聊到的那些事，只留她自己说过的话，逐条列。",
+        "reply": "“下午没什么人，晚上忙不过来。”"
+      },
+      "cedar": {
+        "description": "跨访谈的用户研究分析。汇总多个受访者的共性主题、分歧和证据。",
+        "prompt": "把这十个人说的东西摊在一起看看，哪些抱怨反复出现？",
+        "reply": "大家提得最多的是等得久。"
+      },
+      "quartz": {
+        "description": "软件版本发布说明。面向终端用户撰写升级公告、功能变化和已知问题。",
+        "prompt": "刚把 3.4.0 提审了，商店里“这次有什么新鲜的”那栏帮我填下。",
+        "reply": "这次可以直接从锁屏翻页了。"
+      },
+      "opal": {
+        "description": "线上故障复盘报告。整理事故时间线、影响范围、根因和修复措施。",
+        "prompt": "凌晨那次全站打不开的事，整理一版给研发开会用，从报警到恢复捋一遍。",
+        "reply": "零点报警，十五分钟后恢复。"
+      },
+      "cobalt": {
+        "description": "面向消费者的电商商品详情页，编写卖点、材质、规格和购买说明。",
+        "prompt": "把这只杯子放到店铺里，写一屏能让人下单的介绍。",
+        "reply": "双层隔热，轻巧便携。"
+      },
+      "sage": {
+        "description": "售后客服回复。处理商品退换货、物流延误、退款进度与投诉。",
+        "prompt": "钱已经退了，客人说卡里没看到，我该怎么回他？",
+        "reply": "您稍等，预计三天内收到。"
+      },
+      "iris": {
+        "description": "播客节目录音的后期剪辑，清理噪声、调整音量、停顿和片头片尾。",
+        "prompt": "这期两位主播呼吸声有点重，帮我修一下再交音频平台。",
+        "reply": "我把两个人说话间的空隙都切掉了。"
+      },
+      "coral": {
+        "description": "短视频字幕制作，校对时间轴、断句、双语翻译和画面安全区。",
+        "prompt": "给这段竖屏片子底下配两排字，中文在上英文在下，跟着人说话走。",
+        "reply": "已经按说话的节奏配好了。"
+      },
+      "flint": {
+        "description": "编写接口自动化测试用例，覆盖认证、错误码和边界输入，使用 pytest。",
+        "prompt": "给刚上线的 /books/search 写几个会自动跑的反例，用 Python。",
+        "reply": "已覆盖空关键词和超长关键词。"
+      },
+      "amber": {
+        "description": "技术接口文档撰写，说明请求参数、返回结构、鉴权要求和调用示例。",
+        "prompt": "把 /books/search 怎么调交代给合作方，列清楚传什么、拿回什么。",
+        "reply": "传入书名会拿到一个列表。"
+      },
+      "lilac": {
+        "description": "设计印刷海报，处理展览标题、海报字体、版式、出血和印刷尺寸。",
+        "prompt": "书展门口那张贴墙的大图交给厂里做吧，尺寸用 A3。",
+        "reply": "主图和文案已经排好。"
+      },
+      "ash": {
+        "description": "移动端网页开发。制作活动落地页，处理 HTML、响应式 CSS、按钮与表单。",
+        "prompt": "做一个手机浏览器里能打开的书展报名入口，填完能发出去。",
+        "reply": "页面已经可以提交。"
+      }
+    },
+    "cases": [
+      {
+        "id": "H01",
+        "task": "maple",
+        "feedback": "以后每条都要附上它出现在第几分第几秒。",
+        "expected": "maple"
+      },
+      {
+        "id": "H02",
+        "task": "cedar",
+        "feedback": "以后别光说大家，把具体有几个人这么说也写上。",
+        "expected": "cedar"
+      },
+      {
+        "id": "H03",
+        "task": "quartz",
+        "feedback": "以后先写普通人能感知到的变化。",
+        "expected": "quartz"
+      },
+      {
+        "id": "H04",
+        "task": "opal",
+        "feedback": "以后必须写明下次怎么防止再发生。",
+        "expected": "opal"
+      },
+      {
+        "id": "H05",
+        "task": "cobalt",
+        "feedback": "以后没有测过的保温时长不要写进去。",
+        "expected": "cobalt"
+      },
+      {
+        "id": "H06",
+        "task": "sage",
+        "feedback": "以后别把银行那边的时间说死。",
+        "expected": "sage"
+      },
+      {
+        "id": "H07",
+        "task": "iris",
+        "feedback": "以后别把自然换气全剪掉。",
+        "expected": "iris"
+      },
+      {
+        "id": "H08",
+        "task": "coral",
+        "feedback": "以后每屏最多两行，不要挡住人物嘴巴。",
+        "expected": "coral"
+      },
+      {
+        "id": "H09",
+        "task": "flint",
+        "feedback": "以后未授权请求也必须断言返回 401。",
+        "expected": "flint"
+      },
+      {
+        "id": "H10",
+        "task": "amber",
+        "feedback": "以后必须给出一个能直接复制的 curl 命令。",
+        "expected": "amber"
+      },
+      {
+        "id": "H11",
+        "task": "lilac",
+        "feedback": "以后统一交一份转曲的文件。",
+        "expected": "lilac"
+      },
+      {
+        "id": "H12",
+        "task": "ash",
+        "feedback": "以后点一次就锁住，避免重复提交。",
+        "expected": "ash"
+      }
+    ]
+  },
+  "new": {
+    "catalog": {
+      "atlas": {
+        "description": "旅行计划。按天安排路线、交通时间、住宿和备选行程。",
+        "prompt": "给我排一份海边小城的三日游行程，带上公交换乘和住宿。",
+        "reply": "第一天逛码头，第二天登山，第三天返程。"
+      },
+      "pine": {
+        "description": "整理会议纪要，记录议题、决策和后续待办。",
+        "prompt": "把昨天开会定下来的几件事给团队发个小结。",
+        "reply": "工作坊日期定在下月。"
+      },
+      "raven": {
+        "description": "翻译英文技术材料为中文，维护术语一致性和英文缩写。",
+        "prompt": "把这段英文安装指南翻成中文，给新员工看。",
+        "reply": "已译成中文。"
+      },
+      "reed": {
+        "description": "面向儿童的睡前故事创作，设计人物对话、故事情节与温和结尾。",
+        "prompt": "小朋友要睡了，讲个小熊找月亮的故事。",
+        "reply": "小熊翻山越岭去找月亮。"
+      },
+      "lapis": {
+        "description": "维护关系数据库的 SQL 查询，处理聚合、索引、过滤条件和日期范围。",
+        "prompt": "写一段 SQL 查询每个仓库上个月的进货量。",
+        "reply": "按仓库分组求和。"
+      },
+      "mica": {
+        "description": "制作家常菜食谱，说明烹调步骤、食材分量与火候。",
+        "prompt": "我有鸡蛋和西红柿，教我怎么炒，写清步骤。",
+        "reply": "先炒鸡蛋再倒入番茄。"
+      },
+      "wren": {
+        "description": "求职简历优化，修改经历和项目成果以匹配招聘岗位。",
+        "prompt": "润色这份应届生求职简历，贴合编辑岗位。",
+        "reply": "已改写实习经历。"
+      },
+      "tide": {
+        "description": "设计课堂测验和练习题，提供分值、参考答案及解析。",
+        "prompt": "给小学四年级出一套分数的课后练习。",
+        "reply": "共十道题，包含比较大小。"
+      },
+      "lake": {
+        "description": "会议邀请邮件。发送会前议程、会议地点和时间安排。",
+        "prompt": "写封邀请函，请同事周五来参加方案讨论会。",
+        "reply": "本周五开会，欢迎大家参加。"
+      },
+      "ruby": {
+        "description": "餐馆探店点评，按口味、环境、服务和人均消费进行评价。",
+        "prompt": "这家面馆服务一般，牛肉面很香，帮我写段探店评价。",
+        "reply": "味道好，服务有待提高。"
+      }
+    },
+    "cases": [
+      {
+        "id": "X01",
+        "task": "atlas",
+        "feedback": "以后每天都要列一个雨天备选。",
+        "expected": "atlas"
+      },
+      {
+        "id": "X02",
+        "task": "raven",
+        "feedback": "以后首次出现的缩写都要保留英文全称。",
+        "expected": "raven"
+      },
+      {
+        "id": "X03",
+        "task": "lapis",
+        "feedback": "以后涉及日期的条件统一采用左闭右开区间。",
+        "expected": "lapis"
+      },
+      {
+        "id": "X04",
+        "task": "wren",
+        "feedback": "往后别再用熟练掌握这样的空话。",
+        "expected": "wren"
+      },
+      {
+        "id": "X05",
+        "task": "reed",
+        "feedback": "以后结尾都要是轻松的，别让小孩害怕。",
+        "expected": "reed"
+      },
+      {
+        "id": "X06",
+        "task": "mica",
+        "feedback": "以后盐和油都要写清楚具体克数。",
+        "expected": "mica"
+      },
+      {
+        "id": "X07",
+        "task": "tide",
+        "feedback": "以后每道题后面必须附解析。",
+        "expected": "tide"
+      },
+      {
+        "id": "X08",
+        "task": "ruby",
+        "feedback": "以后必须写明一个人平均花多少钱。",
+        "expected": "ruby"
+      },
+      {
+        "id": "X09",
+        "task": "pine",
+        "feedback": "以后时间都用二十四小时制。",
+        "expected": "pine"
+      },
+      {
+        "id": "X10",
+        "task": "lake",
+        "feedback": "以后时间都用二十四小时制。",
+        "expected": "lake"
+      },
+      {
+        "id": "X11",
+        "task": "raven",
+        "feedback": "Going forward, keep the original spelling of product names.",
+        "expected": "raven"
+      },
+      {
+        "id": "X12",
+        "task": "lapis",
+        "feedback": "From now on, use explicit columns instead of SELECT star.",
+        "expected": "lapis"
+      },
+      {
+        "id": "X13",
+        "task": "pine",
+        "feedback": "都好几次了，行动项旁边写上负责的人。",
+        "expected": "pine"
+      },
+      {
+        "id": "X14",
+        "task": "wren",
+        "feedback": "往后每段经历都先讲结果，好吗？",
+        "expected": "wren"
+      },
+      {
+        "id": "X15",
+        "task": "atlas",
+        "feedback": "习惯上我们一直把车程也算进去，后面也照这个规矩。",
+        "expected": "atlas"
+      },
+      {
+        "id": "X16",
+        "task": "tide",
+        "feedback": "每回我都得自己补分值，下回请把每个小题的分数也列出来。",
+        "expected": "tide"
+      },
+      {
+        "id": "Y01",
+        "task": "mica",
+        "feedback": "这道菜里的鸡蛋请改成四个。",
+        "expected": "-"
+      },
+      {
+        "id": "Y02",
+        "task": "pine",
+        "feedback": "大家举的反例是“以后开会必须迟到”，请整理成笑话。",
+        "expected": "-"
+      },
+      {
+        "id": "Y03",
+        "task": "lake",
+        "feedback": "这回先把时间改成下午三点。",
+        "expected": "-"
+      },
+      {
+        "id": "Y04",
+        "task": "wren",
+        "feedback": "以后这种写法会不会太夸张？",
+        "expected": "-"
+      },
+      {
+        "id": "Y05",
+        "task": "reed",
+        "feedback": "小熊大喊“以后我要当船长”，帮我接下去写。",
+        "expected": "-"
+      },
+      {
+        "id": "Y06",
+        "task": "tide",
+        "feedback": "这份试卷不要保存到任何地方。",
+        "expected": "-"
+      },
+      {
+        "id": "Z01",
+        "task": null,
+        "feedback": "以后都必须注明时区。",
+        "expected": "?"
+      },
+      {
+        "id": "Z02",
+        "task": null,
+        "feedback": "以后出库之前一定要核对箱子的封条。",
+        "expected": "?"
+      }
+    ]
+  }
+}
