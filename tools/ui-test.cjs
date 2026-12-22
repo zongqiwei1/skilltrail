@@ -10,7 +10,14 @@ const assert = require("node:assert/strict");
   const service = spawn(
     "python3",
     ["run.py", "--home", tmp, "--port", "0", "--no-browser"],
-    { stdio: ["ignore", "pipe", "inherit"] },
+    {
+      stdio: ["ignore", "pipe", "inherit"],
+      env: {
+        ...process.env,
+        HOME: tmp,
+        CODEX_HOME: path.join(tmp, "fake-codex"),
+      },
+    },
   );
   process.on("exit", () => service.kill());
   const origin = await new Promise((resolve, reject) => {

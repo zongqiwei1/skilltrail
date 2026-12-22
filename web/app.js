@@ -311,6 +311,13 @@ function shortDate(seconds) {
       })
     : date.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
 }
+function scopeOf(p) {
+  if (!p?.target || !p.engine.includes("语义匹配")) return "";
+  const description = state.skills.find(
+    (s) => s.name === p.target,
+  )?.description;
+  return description?.split(/[。！？\n]/)[0].slice(0, 75) || "";
+}
 function syncRows(rows, reset) {
   const list = $("#list"),
     memo = position(),
@@ -342,12 +349,13 @@ function syncRows(rows, reset) {
       p.status,
       p.pattern,
       p.forbidden,
+      scopeOf(p),
     ]);
     if (mark !== b._mark) {
       b._mark = mark;
       const caption = p.kind === "custom" ? heading(p) : title(p);
       b.innerHTML = `<span class="rowtop"><small>${label(p)}</small><time>${shortDate(p.created)}</time></span>
-        <b>${esc(caption)}</b><span class="excerpt">${p.seen > 1 ? p.seen + " 次 · " : ""}${esc(p.quote === caption ? p.rule : p.quote)}</span>`;
+        <b>${esc(caption)}</b><span class="excerpt">${p.seen > 1 ? p.seen + " 次 · " : ""}${esc(scopeOf(p) || (p.quote === caption ? p.rule : p.quote))}</span>`;
     }
     b.setAttribute("aria-current", String(memo.id === p.id));
   });
@@ -419,6 +427,37 @@ function blank() {
     ),
   );
 }
+// A proposed, unedited match can be reviewed and confirmed in the same pane.
+// The version token lives on that pane only. Never transfer it across selections.
+function inlineMatch(p) {
+  return (
+    p?.status === "pending" &&
+    !state.demo &&
+    p.target &&
+    state.live?.scope === "all" &&
+    state.live.names.includes(p.target) &&
+    (p.engine.includes("语义匹配") || p.engine.endsWith("· 全窗口")) &&
+    !drafts.has(p.id)
+  );
+}
+async function loadInline(p, pane) {
+  const content = pane.querySelector(".inline-change");
+  if (!content) return;
+  const button = pane.querySelector('[data-act="approve"]');
+  const args = ruleValues(p);
+  try {
+    const r = await api("change", args);
+    if (!content.isConnected || r.name !== p.target || !r.token) return;
+    content.innerHTML = diff(r.diff);
+    button._review = { args, token: r.token };
+    button.disabled = false;
+  } catch (e) {
+    if (!content.isConnected) return;
+    content.parentElement.open = true;
+    content.textContent = e.known ? e.message : "无法读取变更，请重新预览。";
+    button.outerHTML = btn("preview", "重新预览", "RefreshCw", "primary");
+  }
+}
 function documentView(p, flash) {
   if (!p) return blank();
   const pending = p.status === "pending",
@@ -430,24 +469,34 @@ function documentView(p, flash) {
     : p.engine.includes("Qwen")
       ? "Codex"
       : "本机反馈";
+  const inline = inlineMatch(p);
+  const byline = p.engine.includes("语义匹配")
+    ? "Codex · 本机语义匹配"
+    : origin === p.engine
+      ? origin
+      : origin + " · " + p.engine;
   const hint = pending
-    ? p.target
-      ? "下一步核对差异，确认后才写入"
-      : "选择目标后可预览差异"
+    ? inline
+      ? "仅修改上方文件，可在版本历史撤回"
+      : p.target
+        ? "下一步核对差异，确认后才写入"
+        : "选择目标后可预览差异"
     : active
       ? "已写入" + (state.demo ? "演示副本" : "本机文件")
       : "未写入，可随时恢复";
   return `<div class="back">${btn("back", "建议列表", "ChevronLeft", "link")}<span id="mobile-signal"></span></div>
 <div id="reader" tabindex="-1"><div class="paper">
-<div class="byline"><span><strong class="mobile-status">${states[p.status]}</strong>${origin === p.engine ? esc(origin) : esc(origin) + " · " + esc(p.engine)}</span>${pending ? btn("model", "本地模型复核", "Radar", "link") : ""}</div>
+<div class="byline"><span><strong class="mobile-status">${states[p.status]}</strong>${esc(byline)}</span>${pending ? btn("model", "本地模型复核", "Radar", "link") : ""}</div>
 <h2 class="subject">${esc(heading(p))}</h2>
 <div class="target">${icon("FileText", 16)}<code>${p.target ? pathOf(p.target) : "未指定 Skill"}</code><span class="basis">${esc(p.basis)}</span></div>
-<section class="change"><div class="line"><h3>${pending ? "拟写入的规则" : active ? "已写入的规则" : "已忽略的规则 · 未写入"}</h3>${pending ? btn("edit", "编辑", "Pencil", "link") : ""}</div>
-<div class="rule ${flash ? "flash" : ""} ${pending ? "plus" : ""}"><span aria-hidden="true">${pending ? "+" : active ? "✓" : "·"}</span><div>${esc(p.rule)}</div></div></section>
+${scopeOf(p) ? '<p class="profile">' + esc(scopeOf(p)) + "</p>" : ""}
+<section class="change"><div class="line"><h3>${inline ? "写入预览" : pending ? "拟写入的规则" : active ? "已写入的规则" : "已忽略的规则 · 未写入"}</h3>${pending ? btn("edit", "编辑", "Pencil", "link") : ""}</div>
+<div class="rule ${flash ? "flash" : ""} ${pending ? "plus" : ""}"><span aria-hidden="true">${pending ? "+" : active ? "✓" : "·"}</span><div>${esc(p.rule)}</div></div>
+${inline ? '<details class="inline-review"><summary>查看完整文件差异</summary><div class="inline-change" role="status">正在核对文件…</div></details>' : ""}</section>
 <div class="fact original"><h3>原始反馈</h3><div class="quote">${esc(p.quote)}<small>${times(p.created)}　·　出现 ${p.seen} 次</small></div></div>
 <div class="fact method"><h3>检查方式</h3><div>${method(p)}</div>${["review", "custom"].includes(p.kind) ? "" : btn("samples", "运行示例", "Play", "link")}</div>
 <small class="phonehint">${hint}</small></div></div>
-<div class="actions"><small>${icon("Lock", 14)}${hint}</small><div class="tools">${pending ? btn("ignore", "忽略", "", "quiet") + btn(p.target ? "preview" : "edit", p.target ? "预览并采纳" : "选择目标 Skill", p.target ? "Check" : "Layers", "primary") : active ? btn("history", "查看历史", "History", "quiet") + btn("testthis", "检查作品", "ShieldCheck", "primary") : btn("restore", "恢复到待审核", "Undo2", "outline")}</div></div>`;
+<div class="actions"><small>${icon("Lock", 14)}${hint}</small><div class="tools">${pending ? btn("ignore", "忽略", "", "quiet") + (inline ? btn("approve", "确认写入", "Check", "primary", "disabled") : btn(p.target ? "preview" : "edit", p.target ? "预览并采纳" : "选择目标 Skill", p.target ? "Check" : "Layers", "primary")) : active ? btn("history", "查看历史", "History", "quiet") + btn("testthis", "检查作品", "ShieldCheck", "primary") : btn("restore", "恢复到待审核", "Undo2", "outline")}</div></div>`;
 }
 function inbox({ reset = false, flash = false, adjacent = 0 } = {}) {
   if (!$("#list")) {
@@ -484,6 +533,8 @@ function inbox({ reset = false, flash = false, adjacent = 0 } = {}) {
         state.live?.names?.length,
       ],
       p && state.live?.locations?.[p.target],
+      !!inlineMatch(p),
+      scopeOf(p),
     ]);
   if (mark !== el._mark) {
     const same = el.dataset.id === String(p?.id),
@@ -492,6 +543,7 @@ function inbox({ reset = false, flash = false, adjacent = 0 } = {}) {
     el._mark = mark;
     el.dataset.id = p?.id;
     el.innerHTML = documentView(p, flash);
+    if (inlineMatch(p)) loadInline(p, el);
     if ($("#reader")) $("#reader").scrollTop = top || 0;
     f?.();
   }
@@ -916,6 +968,12 @@ function closeModal() {
 }
 function draftBar() {
   if (!$("#drafts")) return;
+  if (
+    page === "inbox" &&
+    $("#list") &&
+    !!$("#detail .inline-change") !== !!(!missing && inlineMatch(current()))
+  )
+    inbox();
   const id = position().id,
     d = drafts.get(id) || drafts.get("add");
   const text =
@@ -1115,7 +1173,10 @@ function settings() {
   const l = state.live,
     all = l?.scope === "all";
   const multiInfo =
-    "<p>只处理启动后各窗口追加的用户消息和 Skill 调用线索。候选纠正先脱敏，再交给离线模型。按同一窗口近期使用记录、技能名称与说明匹配，无法确定时由你选择。</p><p>只管理可写的用户 Skill，跳过系统目录、插件缓存、符号链接和同名冲突。候选片段、技能副本和历史仅保存在本机。脱敏可能遗漏敏感内容，处理私密项目时请先暂停。</p>";
+    (all && l.semantic === false
+      ? "<p>语义检索暂不可用。明确点名和调用记录仍有效，其他建议可能需要手动选目标。</p>"
+      : "<p>无需点名或调用 Skill。MiniLM 按语义检索，Qwen 结合本窗口近期对话从最多 3 个候选中判断。线索不足时由你选择。</p>") +
+    "<p>只处理开启后的新消息。每个窗口最多暂存 3 轮任务与最终答复的短摘录，仅在本机内存保留 30 分钟，暂停即清除。跳过工具输出和系统目录，仅匹配可写的用户 Skill。</p><p>候选纠正、技能副本和变更历史仅存本机。脱敏可能遗漏敏感信息，处理私密项目时请先暂停。</p>";
   if (l)
     return modal(
       all ? "全窗口接入" : "当前会话接入",
@@ -1237,7 +1298,7 @@ async function run(action, id) {
     case "scope":
       return modal(
         "接入所有 Codex 窗口",
-        "<p>开启后，SkillTrail 会在服务运行时自动检查这台电脑上 Codex 各窗口的新消息，持续发现用户 Skill。不会补读历史或修改 Hooks。</p><p>候选反馈由本机模型判断。脱敏片段和 Skill 副本留在本机，可能包含敏感内容。每次写入都要另行确认。可随时暂停。</p>",
+        "<p>开启后，SkillTrail 会在服务运行时自动检查这台电脑上 Codex 各窗口的新消息，持续发现用户 Skill。不会补读历史或修改 Hooks。</p><p>本机模型会参考同一窗口最近 3 轮任务与最终答复的短摘录。上下文只在内存暂存，暂停即清除。候选纠正和 Skill 副本留在本机，可能包含敏感内容。每次写入都需确认。</p>",
         cancel() + btn("all", "开启全窗口", "Radar", "primary"),
       );
     case "all":
@@ -1323,6 +1384,25 @@ async function run(action, id) {
     }
     case "edit":
       return editor(p.id);
+    case "approve": {
+      const button = $("#detail [data-act=approve]");
+      const review = button?._review;
+      if (!review || !inlineMatch(p) || review.args.id !== p.id) return;
+      button.disabled = true;
+      previewData = review;
+      try {
+        return await applyPreview();
+      } catch (e) {
+        // A changed file needs a new visible preview and a fresh confirmation.
+        button.outerHTML = btn("preview", "重新预览", "RefreshCw", "primary");
+        const content = $("#detail .inline-change");
+        if (content) {
+          content.parentElement.open = true;
+          content.textContent = "原预览已失效，请重新核对文件。";
+        }
+        throw e;
+      }
+    }
     case "preview":
       if (drafts.has(p.id)) return editor(p.id);
       return preview(ruleValues(p));

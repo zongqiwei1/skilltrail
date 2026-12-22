@@ -14,7 +14,7 @@ import sys
 import threading
 import webbrowser
 
-from skilltrail import bridge, live, windows, routing
+from skilltrail import bridge, live, windows
 from skilltrail.store import Store
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -84,20 +84,14 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     trial = self.server.trial
                     answer = live.evaluate(home, p["quote"], general=trial.all)
-                    suggested, basis = (
-                        routing.route(p["quote"], trial.catalog)
-                        if trial.all
-                        else ("", "")
-                    )
                 except Exception:
                     raise ValueError("本地模型暂时不可用")
                 return self.respond(
                     dict(
                         reusable=answer["decision"] == "keep",
-                        target=p["target"] or suggested,
+                        target=p["target"],
                         rule=p["rule"],
-                        reason=(basis + "。" if basis and not p["target"] else "")
-                        + "本机模型已复核。为避免遗漏条件，请核对原始要求。",
+                        reason="本次只复核反馈的复用价值。目标沿用首次匹配结果。",
                     )
                 )
             with LOCK:
@@ -112,6 +106,23 @@ class Handler(BaseHTTPRequestHandler):
                         if d["cmd"] == "connect" and self.server.trial.all:
                             raise ValueError("全窗口模式下请勿重复接入项目")
                         result = bridge.connect(store, home, self.server.codex, d)
+                    elif (
+                        d["cmd"] == "change"
+                        and d.get("op") == "accept"
+                        and not demo
+                        and self.server.trial.all
+                    ):
+                        trial = self.server.trial
+                        with trial.lock:
+                            trial.sync()
+                            target = d["target"]
+                            entry = trial.catalog.get(target)
+                            if (
+                                not entry
+                                or str(entry.path) != store.getskill(target)["path"]
+                            ):
+                                raise ValueError("目标已不在可管理范围，请重新选择")
+                            result = store.action(d)
                     else:
                         result = store.action(d)
             self.respond(result)

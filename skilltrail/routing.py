@@ -68,12 +68,15 @@ def mentions(text, catalog):
 
 # Specific vocabulary bridges English-only metadata and Chinese feedback.
 TOPICS = [
-    (r"单周|单期|单一周期", r"单周|单期|单一周期|single.week"),
     (
-        r"周环比|双周|相邻两周|上周比|两周对比",
+        r"单周|单期|单一周期|只(?:看|分析|做)(?:这|上|本|最近一)周",
+        r"单周|单期|单一周期|single.week",
+    ),
+    (
+        r"周环比|双周|相邻两周|上周比|两周对比|(?:对比|比较|对照).{0,5}(?:两周|2周)|(?:上周|本周|这周).{0,5}(?:前一周|上上周|上周)|(?:前|上|最近|这)[七7]天.{0,18}(?:前|上)[七7]天",
         r"周环比|相邻两周|双周|weekly.comparison",
     ),
-    (r"需求文档|产品需求|\bprd\b|验收标准", r"需求文档|product.doc|\bprds?\b"),
+    (r"需求文档|产品需求|\bprd\b|验收标准|验收条件", r"需求文档|product.doc|\bprds?\b"),
     (r"述职|转正答辩|年终总结", r"述职|年终总结|work.report"),
     (r"文献汇报|论文汇报|文献精读", r"文献|论文|paper.review"),
     (r"流程图|时序图|mermaid", r"mermaid|流程图|时序图"),
@@ -81,7 +84,10 @@ TOPICS = [
     (r"配音|旁白|语速", r"voice|配音|旁白"),
     (r"字体|字重", r"font|字体"),
     (r"小程序", r"小程序|mini.program"),
-    (r"线性图标|描边图标", r"线性功能图标|(?:^|[_. -])line(?:[_. -]icons?)?\b|outline.icons?"),
+    (
+        r"线性图标|描边图标",
+        r"线性功能图标|(?:^|[_. -])line(?:[_. -]icons?)?\b|outline.icons?",
+    ),
     (r"双色图标|面性图标", r"双色面性|duotone"),
     (r"幻灯片|ppt|演示文稿", r"ppt|deck|slide|演示文稿|幻灯片|presentation"),
     (r"网页|前端", r"frontend|web|前端|网页"),
@@ -97,15 +103,7 @@ def tokens(s):
     )
 
 
-def route(text, catalog, recent=()):
-    named = mentions(text, catalog)
-    unclear = ("", "多项线索相近或信息不足，请选择适用的 Skill")
-    if named:
-        return (
-            (next(iter(named)), "反馈中明确提及该 Skill")
-            if len(named) == 1
-            else unclear
-        )
+def scores(text, catalog):
     query = tokens(text)
     documents = {k: tokens(k + " " + v.description) for k, v in catalog.items()}
     freq = Counter(t for terms in documents.values() for t in terms)
@@ -122,6 +120,19 @@ def route(text, catalog, recent=()):
         score = points + 3 * len(signals)
         scored.append((score, name, signals or sorted(overlap)[:3]))
     scored.sort(reverse=True)
+    return scored
+
+
+def route(text, catalog, recent=()):
+    named = mentions(text, catalog)
+    unclear = ("", "多项线索相近或信息不足，请选择适用的 Skill")
+    if named:
+        return (
+            (next(iter(named)), "反馈中明确提及该 Skill")
+            if len(named) == 1
+            else unclear
+        )
+    scored = scores(text, catalog)
     best, second = (scored + [(0, "", [])] * 2)[:2]
     confident = best[0] >= 1.85 and best[0] - second[0] >= max(0.85, best[0] * 0.22)
     known = set(recent) & catalog.keys()
@@ -170,17 +181,13 @@ def candidate(raw):
         return ""
     if analysis.SECRET.search(raw):
         return ""
+    # The preferred output is never copied out of the preceding conversation.
+    # Bare references to "this format" are not rules that can stand on their own.
+    if re.fullmatch(
+        r"(?:那|好|就|都|以后|之后|今后|下次|每次|请|按|用|照|照着|保持|沿用|统一|还是|，|\s)*"
+        r"(?:这|那|上面|刚才|之前)(?:个|种|样|份|的)*(?:格式|样式|方案|风格|做法|模板|方式|版本)?"
+        r"(?:来|做|写|改|执行|处理|就行|吧|了|。|！|\s)*",
+        raw,
+    ):
+        return ""
     return analysis.scrub(raw)
-
-
-def propose(text, answer, catalog, recent):
-    name, basis = route(text, catalog, recent)
-    obj = live.suggest(text, answer, name)
-    if not obj:
-        return None
-    obj.update(
-        title="指定文字检查" if obj["pattern"] else "工作偏好",
-        basis=basis,
-        engine=live.LABEL + " · 全窗口",
-    )
-    return obj

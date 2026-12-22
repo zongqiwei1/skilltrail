@@ -12,7 +12,7 @@ const server = spawn(
   ["-B", "run.py", "--home", tmp, "--port", "0", "--no-browser"],
   {
     stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, CODEX_HOME: tmp + "/test-codex" },
+    env: { ...process.env, HOME: tmp, CODEX_HOME: tmp + "/test-codex" },
   },
 );
 (async () => {

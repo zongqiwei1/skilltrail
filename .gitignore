@@ -14,17 +14,25 @@ node_modules/
 .ruff_cache/
 
 # Local session state, skill snapshots and model weights
-/.skilltrail/
-/.codex/
 /private/
 /engine/
+/semantic/
 /models/
 /local/
 /demo/
 /sessions/
 *.gguf
+*.onnx
+*.safetensors
 *.sqlite3*
 *.db
 *.db-wal
 *.db-shm
-/rollout-*.jsonl
+# Keep local skill files and conversation exports out of release commits.
+SKILL.md
+.agents/
+.codex/
+.skilltrail/
+*.jsonl
+!examples/feedback.jsonl
+*.jsonl.gz

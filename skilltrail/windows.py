@@ -10,12 +10,12 @@ import sys
 import threading
 import time
 
-from . import live, routing, versions
+from . import live, memory, ranker, routing, semantic, versions
 from .store import Store
 
 
 def records(stream, since, catalog):
-    """Ignore tool results, model messages and partial lines. Retain only skill IDs from calls."""
+    """Yield user text, final reply evidence and skill IDs. Ignore tool outputs and partial lines."""
     while True:
         pos = stream.tell()
         data = stream.readline(128 * 1024)
@@ -68,6 +68,19 @@ def records(stream, since, catalog):
                 text = live.message(row)
                 if text:
                     yield text
+            elif (
+                p.get("role") == "assistant"
+                and p.get("type") == "message"
+                and p.get("phase") in (None, "final_answer")
+            ):
+                # Neither reasoning, intermediate commentary nor tool outputs.
+                output = " ".join(
+                    x["text"]
+                    for x in p.get("content", [])
+                    if x.get("type") == "output_text" and isinstance(x.get("text"), str)
+                )
+                if output:
+                    yield memory.Reply(output)
         except (
             ValueError,
             TypeError,
@@ -125,27 +138,24 @@ class Tail:
                     stream.seek(pos)
                     for item in records(stream, self.since, catalog):
                         self.offsets[path] = (ino, stream.tell())
-                        names, stamp = self.recent.get(path, (set(), 0))
-                        now = time.monotonic()
-                        if now - stamp > 1800:
-                            names = set()
-                        if isinstance(item, set):
-                            self.recent[path] = (names | item, now)
-                            continue
-                        explicit = (
-                            routing.mentions(item, catalog)
-                            if len(item) < 2000
-                            else set()
-                        )
-                        clean = routing.candidate(item)
-                        self.recent[path] = (
-                            (explicit, now) if explicit or not clean else (names, stamp)
-                        )
-                        if clean:
-                            yield clean, names
+                        if path not in self.recent:
+                            if len(self.recent) >= memory.MAX_THREADS:
+                                oldest = min(
+                                    self.recent, key=lambda k: self.recent[k].updated
+                                )
+                                del self.recent[oldest]
+                            self.recent[path] = memory.Thread()
+                        candidate = self.recent[path].observe(item, catalog)
+                        if candidate:
+                            yield candidate
                     self.offsets[path] = (ino, stream.tell())
             except (OSError, RuntimeError):
                 continue
+        now = time.monotonic()
+        for path, thread in list(self.recent.items()):
+            thread.expire(now)
+            if now - thread.updated >= memory.TTL or not path.exists():
+                del self.recent[path]
 
 
 def notify():
@@ -176,6 +186,8 @@ class Desktop:
         self.single_started = bool(self.single.config and not self.all and start)
         self.active = self.all and json.loads(versions.read(self.file))["active"]
         self.catalog = {}
+        self.index = semantic.Index(home)
+        self.semantic_ok = semantic.available(home)
         self.tail = None
         self.last_catalog = self.last_notice = 0
         self.latest = self.count = 0
@@ -201,6 +213,7 @@ class Desktop:
                 active=self.active,
                 status=self.status,
                 engine=live.LABEL,
+                semantic=self.semantic_ok,
                 reviewed=self.count,
                 latest=self.latest,
                 names=list(self.catalog),
@@ -256,6 +269,8 @@ class Desktop:
             self.all = True
             self.active = active
             self.tail = tail
+            self.index = semantic.Index(self.home)
+            self.semantic_ok = semantic.available(self.home)
             self.status = "已连接" if active else "已暂停"
             self.event.set()
             return self.state()
@@ -284,22 +299,31 @@ class Desktop:
             tail = self.tail
             if self.status in {"正在连接", "会话暂不可用"}:
                 self.status = "已连接"
-        for text, recent in tail.scan(self.catalog):
+        for text, evidence in tail.scan(self.catalog):
             with self.lock:
                 if self.tail is not tail or not self.active:
                     return
+                self.sync()
+                catalog = self.catalog
+                index = self.index
                 self.status = "正在本机判断"
             try:
-                answer = live.evaluate(self.home, text, general=True)
+                result = ranker.decide(self.home, text, evidence, catalog, index)
                 with self.lock:
                     if self.tail is not tail or not self.active:
                         return
                     self.count += 1
                     self.sync()
-                    obj = routing.propose(text, answer, self.catalog, recent)
+                    if result.ranked:
+                        self.semantic_ok = True
+                    elif result.degraded:
+                        self.semantic_ok = False
+                    obj = ranker.proposal(text, result)
                     if not obj:
                         self.status = "仅本次 · 未留存"
                         continue
+                    if catalog != self.catalog:
+                        obj.update(target="", basis="候选技能已变化，请重新核对目标")
                     store = Store(self.home / "local")
                     with closing(store.db), store.db:
                         if obj["target"] and obj["rule"] in versions.read(

@@ -96,8 +96,14 @@ def candidate(text):
     return scrub(text)
 
 
-def evaluate(home, text, *, general=False):
-    """No outbound request or logging. The child receives one sanitized candidate."""
+def evaluate(home, text, *, general=False, ranking=None):
+    """No outbound request or logging. Only send bounded evidence over stdin."""
+    mode = ["general"] if general else []
+    if ranking:
+        mode = ["rank"]
+        text = json.dumps(
+            dict(反馈=text, **ranking), ensure_ascii=False, separators=(",", ":")
+        )
     with MODEL_LOCK:
         proc = subprocess.run(
             [
@@ -105,7 +111,7 @@ def evaluate(home, text, *, general=False):
                 "-IB",
                 str(Path(__file__).with_name("infer.py")),
                 str(home / "models" / WEIGHTS),
-                *(["general"] if general else []),
+                *mode,
             ],
             input=text,
             encoding="utf-8",
@@ -121,8 +127,10 @@ def evaluate(home, text, *, general=False):
             },
         )
     answer = json.loads(proc.stdout)
-    if answer.get("decision") not in ("keep", "skip"):
+    if not isinstance(answer, dict) or answer.get("decision") not in ("keep", "skip"):
         raise ValueError("模型输出未通过校验")
+    if ranking and answer.get("pick") not in ["0", *ranking["候选"]]:
+        raise ValueError("目标编号不在本次候选中")
     return answer
 
 

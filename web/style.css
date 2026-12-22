@@ -628,6 +628,33 @@ dialog header {
 .change {
   margin: clamp(28px, 4.7vh, 54px) 0 16px;
 }
+.profile {
+  margin: 10px 0 0;
+  color: var(--sub);
+  font-size: 14px;
+}
+.inline-review {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.inline-review summary {
+  cursor: pointer;
+}
+.inline-change {
+  margin-top: 8px;
+  color: var(--deep);
+}
+.inline-change .diff {
+  margin-top: 0;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.inline-change .diff i {
+  flex-shrink: 0;
+}
 .change .line h3,
 .fact h3 {
   font-size: 14px;
