@@ -1,4 +1,4 @@
-# SkillTrail
+# <img src="web/mark.svg" width="38" alt=""> SkillTrail
 
 **让工作中的一次纠正，成为下一次交付时可以复查的规则。**
 
@@ -10,7 +10,7 @@ SkillTrail 是一个本地运行的 Agent Skill 维护工具。它从 Codex 的�
 
 ## 90 秒体验
 
-需要 Python 3.9 或更高版本。应用只用 Python 标准库和浏览器，演示无需模型、账号或 API Key。建议使用 macOS。
+需要 Python 3.9 或更高版本。演示只需要 Python 标准库和浏览器，无需模型、账号或 API Key。全窗口模式需要另外配置本地离线模型。建议使用 macOS。
 
 [下载代码 ZIP](https://github.com/zongqiwei1/skilltrail/archive/refs/heads/main.zip) 后解压，Mac 用户可双击 `Start.command`。也可在项目根目录运行下面的命令。
 
@@ -30,6 +30,22 @@ python3 run.py
 | 在两组样例上运行检查 | 上游修改与个人规则一起预览 |
 | --- | --- |
 | [![示例回放](docs/replay.png)](docs/replay.png) | [![合并预览](docs/merge.png)](docs/merge.png) |
+
+## 为什么分窗口匹配
+
+假设两个窗口分别用「活动简报」和「路线说明」生成内容。你在两个窗口都说“以后一定要标明集合地点”，SkillTrail 会结合各自近期使用的 Skill 提出建议。如果反馈指向的主题与调用记录冲突，它会留空目标，等你选择。
+
+- **项目接入**会在你授权的项目中捕获纠正，并按已采纳的规则检查适用的作品。
+- **全窗口接入**只处理本地 Codex 在开启后追加的会话记录。离线模型判断反馈是否值得复用，匹配器再结合窗口线索、名称和说明选择目标。此模式不会自动检查作品。
+
+两种模式都需要你核对差异并确认，才会修改用户 Skill。查看[接入与隐私说明](docs/LOCAL.md)。
+
+<details>
+<summary>查看全窗口模式的收件箱示意图（四个虚构 Skill）</summary>
+
+![使用模拟接入状态演示没有待审核建议的界面](docs/empty.png)
+
+</details>
 
 ## 用于不同类型的 Skill
 
@@ -51,7 +67,7 @@ python3 run.py
 - **保留验收标准**。一条规则可绑定一个检查器。以后能用新的输出反复验证，记录结果。
 - **安全撤回**。预览到确认期间源文件变化会中止写入。上游更新保留工具管理的本地规则块，检测到其他正文修改时停止覆盖。
 
-默认采用可解释规则。可以按需请本机 Ollama 以结构化格式复核建议，模型没有文件写入权限。支持的真实事件源目前为本地 Codex。首次接入须选择一个项目目录和具体 Skill，显式授权并在 Codex 内审核 Hook。详见[接入说明](docs/LOCAL.md)。
+项目模式支持通过本机 Ollama 复核反馈，全窗口模式使用本机 Qwen。模型只能提供建议，没有文件写入权限。
 
 ## 验证项目
 
@@ -62,8 +78,8 @@ python3 benchmark.py
 
 [30 条人工构造的反馈](examples/feedback.jsonl)中，规则基线的建议精确率为 14/16，召回率为 14/16。这是开发用的合成小样本，不能推断线上效果。运行评测可直接看到每个失败案例。
 
-浏览器验收脚本为 [tools/ui-test.cjs](tools/ui-test.cjs)，使用 Playwright 单独拉起临时服务。详见[验证方法](docs/EVALUATION.md)。
+浏览器验收脚本包括 [基础流程](tools/ui-test.cjs) 和 [六种屏宽与异常恢复](tools/ui-v2.cjs)，使用 Playwright 单独拉起临时服务。详见[验证方法](docs/EVALUATION.md)。
 
-**技术栈**　Python · SQLite · HTML/CSS/JavaScript · Codex Hooks · 可选 Ollama · Playwright
+**技术栈**　Python · SQLite · HTML/CSS/JavaScript · Codex Hooks · Qwen / Ollama · Playwright
 
 界面使用 [Lucide](https://lucide.dev/) 图标，[许可声明](web/icons.LICENSE)随项目保留。

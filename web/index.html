@@ -2,23 +2,27 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="trail-token" content="__NONCE__" />
-    <meta name="theme-color" content="#087962" />
+    <meta name="theme-color" content="#153f36" />
     <meta
       name="description"
       content="在本地审核工作经验、验证交付结果和管理 Skill 版本。"
     />
     <title>SkillTrail · 技能工作台</title>
-    <link rel="icon" href="/mark.svg" />
+    <link rel="icon" href="/mark.svg?v=3" />
     <link rel="stylesheet" href="/style.css" />
     <script defer src="/app.js"></script>
   </head>
   <body>
     <a class="skip" href="#main">跳到工作区</a>
     <header id="header"></header>
+    <div id="alerts" role="alert"></div>
     <main id="main" tabindex="-1"><p>正在打开本地工作区…</p></main>
-    <dialog id="dialog"></dialog>
+    <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
     <div id="notice" role="status" aria-live="polite"></div>
   </body>
 </html>

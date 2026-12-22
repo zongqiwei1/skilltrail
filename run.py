@@ -14,7 +14,7 @@ import sys
 import threading
 import webbrowser
 
-from skilltrail import bridge
+from skilltrail import bridge, live, windows, routing
 from skilltrail.store import Store
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -73,12 +73,44 @@ class Handler(BaseHTTPRequestHandler):
             if d["workspace"] not in ("demo", "local"):
                 raise ValueError("工作区无效")
             home = self.server.home
+            if d["cmd"] == "thread" and not demo:
+                return self.respond(
+                    self.server.trial.control(d["active"], d.get("scope"))
+                )
+            if d["cmd"] == "model" and not demo and self.server.trial.config:
+                store = Store(home / "local")
+                with closing(store.db):
+                    p = store.item(d["id"])
+                try:
+                    trial = self.server.trial
+                    answer = live.evaluate(home, p["quote"], general=trial.all)
+                    suggested, basis = (
+                        routing.route(p["quote"], trial.catalog)
+                        if trial.all
+                        else ("", "")
+                    )
+                except Exception:
+                    raise ValueError("本地模型暂时不可用")
+                return self.respond(
+                    dict(
+                        reusable=answer["decision"] == "keep",
+                        target=p["target"] or suggested,
+                        rule=p["rule"],
+                        reason=(basis + "。" if basis and not p["target"] else "")
+                        + "本机模型已复核。为避免遗漏条件，请核对原始要求。",
+                    )
+                )
             with LOCK:
                 store = Store(home / d["workspace"], demo)
                 with closing(store.db), store.db:
                     if d["cmd"] == "state":
                         result = store.state()
+                        if not demo:
+                            result["live"] = self.server.trial.state()
+                            result["offline"] = self.server.trial.ready()
                     elif d["cmd"] in ("discover", "connect", "disconnect"):
+                        if d["cmd"] == "connect" and self.server.trial.all:
+                            raise ValueError("全窗口模式下请勿重复接入项目")
                         result = bridge.connect(store, home, self.server.codex, d)
                     else:
                         result = store.action(d)
@@ -134,7 +166,8 @@ def main():
         .resolve()
     )
     app.local = f"127.0.0.1:{app.server_port}"
-    url = "http://" + app.local
+    app.trial = windows.Desktop(home, app.codex, app.local)
+    url = "http://" + app.local + ("/?workspace=local" if app.trial.config else "")
     print(f"SkillTrail  {url}\n按 Control+C 结束本地服务", flush=True)
     if not args.no_browser:
         webbrowser.open(url)

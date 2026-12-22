@@ -12,3 +12,19 @@ node_modules/
 .taste-skill/
 
 .ruff_cache/
+
+# Local session state, skill snapshots and model weights
+/.skilltrail/
+/.codex/
+/private/
+/engine/
+/models/
+/local/
+/demo/
+/sessions/
+*.gguf
+*.sqlite3*
+*.db
+*.db-wal
+*.db-shm
+/rollout-*.jsonl

@@ -33,9 +33,12 @@ python3 benchmark.py
 npm install --no-save --no-package-lock playwright
 npx playwright install chromium
 node tools/ui-test.cjs
+node tools/ui-v2.cjs
 ```
 
-可用 `CHROME` 环境变量指定 Chromium 可执行文件。脚本检查四种宽度的页面是否溢出，并验证采纳、作品检查、上游更新、回滚、编辑、忽略、恢复、工作区切换和本地访问限制。
+可用 `CHROME` 环境变量指定 Chromium 可执行文件。第一个脚本检查四种宽度的页面是否溢出，并验证采纳、作品检查、上游更新、回滚、编辑、忽略、恢复、工作区切换和本地访问限制。
+
+第二个脚本以模拟接入数据覆盖六种视口，检查新建议到达时的阅读位置、文件与文字切换、重复确认、预览过期和保存后的刷新失败。[多窗口单元测试](../tests/test_windows.py)使用虚构会话和模拟模型，验证各窗口的目标隔离与冲突处理。以上测试验证功能，无法推断离线大模型的真实准确率。
 
 ## 如何验证真实价值
 

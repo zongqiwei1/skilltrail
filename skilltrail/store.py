@@ -106,12 +106,12 @@ class Store:
     def catalog(self):
         return self.rows("SELECT name,description,source FROM skill ORDER BY name")
 
-    def register(self, path, description=""):
+    def register(self, path, description="", *, alias=None):
         path = Path(path).absolute()
         if path.name != "SKILL.md" or path.resolve() != path or not path.parent.name:
             raise ValueError("请选择非链接的 SKILL.md")
         data = v.read(path)
-        name = path.parent.name
+        name = alias or path.parent.name
         if not description:
             m = re.search(r"^description:\s*(.+)$", data, re.M)
             description = m[1][:130] if m else name
@@ -142,6 +142,9 @@ class Store:
             )
         if not p:
             return None
+        return self.save_candidate(p)
+
+    def save_candidate(self, p):
         existing = self.rows(
             "SELECT * FROM proposal WHERE target=? AND rule=? AND status IN ('pending','active')",
             p["target"],
